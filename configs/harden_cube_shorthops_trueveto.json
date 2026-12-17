@@ -1,0 +1,50 @@
+[
+  {
+    "run_id": "cube_shorthops_trueveto_s42",
+    "arm": "ShortHops_PAT006_ExactVeto",
+    "seed": 42,
+    "veto_mode": "exact_cost",
+    "hop_h": 2,
+    "margin_m": 1,
+    "horizon_local": 2,
+    "receding_horizon": 2,
+    "num_samples": 400,
+    "gd_lr": 0.1,
+    "chunk_size": 10,
+    "gd_batch_size": 1,
+    "eval_budget": 30,
+    "goal_offset_steps": 20
+  },
+  {
+    "run_id": "cube_shorthops_trueveto_s43",
+    "arm": "ShortHops_PAT006_ExactVeto",
+    "seed": 43,
+    "veto_mode": "exact_cost",
+    "hop_h": 2,
+    "margin_m": 1,
+    "horizon_local": 2,
+    "receding_horizon": 2,
+    "num_samples": 400,
+    "gd_lr": 0.1,
+    "chunk_size": 10,
+    "gd_batch_size": 1,
+    "eval_budget": 30,
+    "goal_offset_steps": 20
+  },
+  {
+    "run_id": "cube_shorthops_trueveto_s44",
+    "arm": "ShortHops_PAT006_ExactVeto",
+    "seed": 44,
+    "veto_mode": "exact_cost",
+    "hop_h": 2,
+    "margin_m": 1,
+    "horizon_local": 2,
+    "receding_horizon": 2,
+    "num_samples": 400,
+    "gd_lr": 0.1,
+    "chunk_size": 10,
+    "gd_batch_size": 1,
+    "eval_budget": 30,
+    "goal_offset_steps": 20
+  }
+]

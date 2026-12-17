@@ -1,0 +1,26 @@
+{
+  "run_id": "antmaze_hjepa_l3_official_bs1_audit13",
+  "arm": "H_JEPA_L3_official_verbatim_audit",
+  "seed": 42,
+  "n_episodes_audited": 13,
+  "n_success": 6,
+  "success_rate_pct": 46.15,
+  "episode_successes": [
+    0,
+    1,
+    0,
+    1,
+    1,
+    0,
+    1,
+    0,
+    0,
+    1,
+    1,
+    0,
+    0
+  ],
+  "mean_eval_s_per_task": 136.01,
+  "projected_50_task_min": 113.3,
+  "mean_steps_to_success": 286.33
+}

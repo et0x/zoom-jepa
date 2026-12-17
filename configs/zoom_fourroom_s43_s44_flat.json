@@ -1,0 +1,20 @@
+[
+  {
+    "run_id": "fourroom_flat_lewm_s43",
+    "arm": "Flat_fourroom_lewm",
+    "seed": 43,
+    "chunk_size": 10,
+    "gd_batch_size": 10,
+    "eval_budget": 210,
+    "goal_offset_steps": 60
+  },
+  {
+    "run_id": "fourroom_flat_lewm_s44",
+    "arm": "Flat_fourroom_lewm",
+    "seed": 44,
+    "chunk_size": 10,
+    "gd_batch_size": 10,
+    "eval_budget": 210,
+    "goal_offset_steps": 60
+  }
+]

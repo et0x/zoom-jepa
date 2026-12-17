@@ -1,0 +1,644 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{mathtools}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{enumitem}
+\usepackage[font=footnotesize,labelfont=bf]{caption}
+\usepackage[round,authoryear]{natbib}
+\usepackage{url}
+\def\UrlBreaks{\do\/\do-}
+\definecolor{citecolor}{HTML}{0071BC}
+\definecolor{linkcolor}{HTML}{ED1C24}
+\usepackage[pagebackref=false,breaklinks=true,colorlinks=true,citecolor=citecolor,linkcolor=linkcolor,urlcolor=citecolor,bookmarks=false]{hyperref}
+\usepackage{cleveref}
+
+\newcommand{\method}{Zoom-JEPA}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\title{\textbf{Think Coarse, Act Fine: Graph-Free Recursive Quasimetric Flow Planning in Frozen JEPA World Models}}
+\author{Michael Jon Scott \\
+  Independent Researcher \\
+  \href{mailto:scomijo@gmail.com}{\texttt{scomijo@gmail.com}} \\[0.45em]
+  \small\textbf{Code:}~\url{https://github.com/et0x/zoom-jepa} \quad$\cdot$\quad
+  \textbf{Project Page:}~\url{https://et0x.github.io/zoom-jepa/}}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Single-level Joint-Embedding Predictive Architecture (JEPA) world models such as \textsc{LeWorldModel} (\textsc{LeWM}) plan effectively over short horizons, yet drop from roughly 80\% to 16--39\% success on long-horizon visual tasks. Prior work addresses this collapse by pretraining multi-level pixel encoders (\textsc{H-JEPA}) or searching half-million-node offline replay graphs (\textsc{ShortHops}). We show that frozen single-level \textsc{LeWM} encoders already localize physical state sharply (13.6\,cm on Visual AntMaze, 7.3\,mm on OGBench-Cube, and 3.0\,px on FourRoom Distractors), pointing to a global metric and planning-horizon bottleneck rather than a representation deficit. We introduce \method{}, a lightweight, graph-free recursive planning layer trained strictly on cached offline embeddings of a frozen single-level world model. \method{} pairs an exact-triangle-inequality asymmetric quasimetric distance, a multimodal conditional flow matching midpoint generator, a self-calibrated lazy bisection stack, and an optional zero-retraining quasimetric local cost (\textsc{QM-Cost}). Across five 2026 JEPA benchmarks under task-clustered and three-seed audits, \method{} lifts frozen flat \textsc{LeWM} by +50.0 to +69.3 percentage points (pp), outperforms reproduced multi-level \textsc{H-JEPA} on Visual AntMaze (86.0\% vs.\ 67.3\%), OGBench-Cube (73.3\% vs.\ 54.0\%; 80.0\% adaptive), and FourRoom Distractors (100.0\% vs.\ 95.3\%), exceeds 402k-node \textsc{ShortHops} by +46.7\,pp on OGBench-Cube, and ties 500k-node \textsc{ShortHops} on static AntMaze with $O(1)$ graph memory. We also establish a \textsc{QM-Cost} regime law and document two evaluation pitfalls: geodesic scale compression and gradient-solver veto exploitation.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Imagine driving across an unfamiliar city during rush hour. You do not begin by computing the steering-wheel angle required ten miles ahead. Instead, you think coarse and act fine: first you select a neighborhood bridging your origin and destination, then a road reaching that neighborhood, and only for the block directly ahead do you compute exact lane changes. Distant geometry remains coarse until you get close enough for fine motor actions to matter.
+
+Current single-level visual world models built on Joint-Embedding Predictive Architectures \citep[JEPAs;][]{lecun2022path,assran2023ijepa,zhou2025dinowm,maes2026lewm} plan in the opposite manner. Given a current camera frame encoded as $z_t$ and a goal image encoded as $z_{\mathrm{goal}}$, flat Model Predictive Control (MPC) optimizes an entire long sequence of low-level actions in one shot so that the predicted final latent lands near $z_{\mathrm{goal}}$. This strategy reaches 79--82\% success on short 25-step tasks, then collapses to 16--39\% when horizons grow to 60--350 steps across multi-room mazes, 3D locomotion, or 3D object manipulation. As \citet{oved2026shorthops} analyze, latent Euclidean distances saturate within a few steps and multi-step predictor unrolls compound dynamics errors exponentially.
+
+Two main approaches address this horizon wall, each with a clear structural cost. End-to-end hierarchical pretraining \citep[\textsc{H-JEPA};][]{zhang2026hjepa} trains 2 to 4 temporal-abstraction levels jointly from raw pixels so upper levels plan slowly over coarse states while lower levels track short subgoals, incurring heavy multi-level retraining. Training-free topological replay graphs \citep[\textsc{ShortHops};][]{oved2026shorthops} keep the single-level JEPA frozen and run Dijkstra search over an offline frame graph at test time, requiring hundreds of thousands of stored nodes and struggling whenever object configurations combine in unseen ways.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig1_method_overview.pdf}
+    \caption{Overview of \method{} (Think Coarse, Act Fine) versus flat single-level MPC. \textbf{(a)} Flat MPC unrolls a frozen single-level JEPA predictor over a long horizon toward a saturated Euclidean goal, compounding drift. \method{} keeps the encoder and predictor completely frozen and maintains a lazy persistent bisection stack that splits only the immediate leg until it fits the local planner's short horizon. \textbf{(b)} Multimodal Conditional Flow Matching proposes $K=8$ on-manifold detour candidates around obstacles, ranked by our exact-triangle-inequality asymmetric quasimetric $d_\theta$, avoiding the mode-averaging wall collisions of deterministic MSE regression. \textbf{(c)} In distractor-dominated scenes, reusing the frozen $d_\theta^2$ inside local gradient MPC (\textsc{QM-Cost}) removes unpredictable distractor gradients with zero retraining.}
+    \label{fig:overview}
+\end{figure}
+
+Our diagnostic experiments point to a simpler view. Measuring physical nearest-neighbor localization inside official frozen single-level \textsc{LeWorldModel} (\textsc{LeWM}) checkpoints reveals that these encoders already localize a 3D quadruped in a maze to 13.6\,cm (versus 9.32\,m for random pairs), a 3D tabletop cube to 7.3\,mm (33$\times$ sharper than random), and a 2D agent amid a teleporting distractor to 3.0\,px. The single-level visual representation is already sharp. Flat planning fails primarily because Euclidean distance is the wrong global compass and direct multi-step shooting is the wrong planning structure.
+
+We introduce \method{} (\Cref{fig:overview}), a post-hoc, graph-free recursive planning layer that wraps any frozen single-level JEPA world model using only cached offline embeddings. \method{} pairs an exact-triangle-inequality asymmetric quasimetric network $d_\theta$ (a directional travel-time compass) with a multimodal Conditional Flow Matching generator $p_\psi$ (a detour proposer) inside a self-calibrated lazy bisection stack. Where visual distractors pollute Euclidean local costs, the same frozen $d_\theta$ serves directly as a differentiable local MPC cost (\textsc{QM-Cost}) with zero retraining.
+
+Our core contributions are threefold. First, we show across five 2026 JEPA benchmarks (including all three 3-to-4-level simulated \textsc{H-JEPA} suites) that graph-free \method{} lifts frozen single-level \textsc{LeWM} by +50.0 to +69.3\,pp and outperforms reproduced multi-level \textsc{H-JEPA} on Visual AntMaze, OGBench-Cube, and FourRoom Distractors without retraining pixels. Second, we characterize exactly when generative flow subgoals beat discrete replay graphs (+46.7\,pp over 402k-node \textsc{ShortHops} on combinatorial 3D Cube, +9.3\,pp on Push-T, +6.0\,pp on TwoRoom) and when they tie (static Visual AntMaze and FourRoom Distractors, with $O(1)$ graph memory). Third, we isolate a mechanistic \textsc{QM-Cost} regime law (+59.3\,pp under distractors vs.\ $-$23.3\,pp on clean millimeter-precision manipulation) and document two broadly relevant evaluation pitfalls: geodesic scale compression and gradient-solver veto exploitation.
+
+\section{Why Flat Planning Breaks}
+\label{sec:background}
+
+A visual JEPA world model pairs an encoder $E_\phi$ mapping an observation $o_t$ (RGB pixels, optionally concatenated with proprioception) to a latent vector $z_t \in \mathbb{R}^D$ with an action-conditioned predictor $P_\phi$ forecasting future latents $k$ steps ahead. Following \texttt{stable-worldmodel} and \textsc{LeWM} \citep{maes2026swm,maes2026lewm}, each planning step operates on a temporal action block of $B = 5$ consecutive environment steps.
+
+To reach a goal image $o_{\mathrm{goal}}$ encoded as $z_{\mathrm{goal}} = E_\phi(o_{\mathrm{goal}})$, flat MPC optimizes an $H$-block action sequence $a_{0:H-1}$ to minimize terminal squared Euclidean distance between predicted latents $\hat{z}_k$ and $z_{\mathrm{goal}}$:
+\begin{equation}
+    \min_{a_{0:H-1}} \; \sum_{k = H - W + 1}^{H} \left\| \hat{z}_k(z_t, a_{0:k-1}) - z_{\mathrm{goal}} \right\|_2^2,
+    \label{eq:flat-mpc}
+\end{equation}
+where $W \ge 1$ is a short terminal cost window (\texttt{cost\_last\_n}, typically $W=1$ for Cross-Entropy Method search \citep[CEM;][]{rubinstein1999cem} and $W=2$ for gradient shooting). The planner executes the first $\mathrm{RH}$ action blocks (the receding horizon), re-observes $o_{t + \mathrm{RH} \cdot B}$, and replans.
+
+As \citet{oved2026shorthops} show, extending $H$ directly fails for two geometric reasons. First, latent Euclidean distances saturate: defining $d_1 = \operatorname{median}(\|z_{t+1} - z_t\|_2)$ as the typical single-block jump and $d_{\mathrm{rand}} = \operatorname{median}(\|z_i - z_j\|_2)$ as the median random-pair distance, a high ratio $\mathrm{sat} = d_1 / d_{\mathrm{rand}}$ (e.g., 0.88 on TwoRoom or 0.48 on AntMaze) makes states 5 blocks away look nearly as distant as states 50 blocks away. Second, unrolling $P_\phi$ over $H = 15$ to 23 blocks amplifies one-step prediction drift exponentially, allowing optimizers to exploit off-manifold hallucinations that score low latent error while failing in physics.
+
+\begin{table}[t]
+\centering
+\resizebox{\textwidth}{!}{\begin{tabular}{lcccccl}
+\toprule
+\textbf{Benchmark (Frozen \textsc{LeWM})} & $D$ & $d_1$ & $d_{\mathrm{rand}}$ & $\mathrm{sat} = d_1/d_{\mathrm{rand}}$ & \textbf{Physical $k$-NN (vs.\ Rand.)} & \textbf{Val Spearman (L2 $\to d_\theta$)} \\
+\midrule
+\textsc{Push-T} (\texttt{PushT-v1}) & 192 & 4.99 & 19.78 & 0.252 & n/a (224$\times$224 RGB) & $0.541 \to \mathbf{0.907}$ \\
+\textsc{TwoRoom} (\texttt{TwoRoom-v1}) & 192 & 17.17 & 19.54 & \textbf{0.879} & n/a (224$\times$224 RGB) & $0.414 \to \mathbf{0.955}$ \\
+\textsc{Visual AntMaze} & 384 & 12.89 & 27.00 & 0.478 & \textbf{13.6\,cm} (vs.\ 9.32\,m; 68$\times$) & $0.568 \to \mathbf{0.651}$ \\
+\textsc{OGBench-Cube} & 192 & 4.53 & 19.91 & 0.227 & \textbf{7.3\,mm} (vs.\ 242\,mm; 33$\times$) & $0.608 \to 0.571$ (block-quant.) \\
+\textsc{FourRoom Distractors} & 192 & 8.90 & 19.62 & 0.453 & \textbf{3.0\,px} (vs.\ 98.9\,px; dist.\ 64.7\,px) & $0.246 \to \mathbf{0.320}$ \\
+\bottomrule
+\end{tabular}}
+\caption{Offline latent geometry diagnostics across all five official frozen single-level \textsc{LeWM} checkpoints (3-seed means for AntMaze, Cube, and FourRoom). Euclidean $d_1$, $d_{\mathrm{rand}}$, and $\mathrm{sat}$ are computed on \texttt{z\_train} for Push-T and TwoRoom and on held-out \texttt{z\_val} (strictly disjoint from all 50 official evaluation tasks) for AntMaze, Cube, and FourRoom. Val Spearman measures rank correlation between latent distance and true remaining action blocks on held-out episodes; on OGBench-Cube, 41-block multi-cycle validation trajectories cause block-quantized $d_\theta$ to saturate near its random-pair mean ($\bar{d}_{\theta,\mathrm{rand}} = 5.74$). On FourRoom, raw L2 partially reflects the teleporting distractor (64.7\,px neighbor error), motivating distractor-invariant local costs.}
+\label{tab:latent-diag}
+\end{table}
+
+Before designing a new planner, we test whether frozen single-level encoders actually lack physical precision. \Cref{tab:latent-diag} evaluates physical nearest-neighbor localization and temporal rank correlation across all five official frozen \textsc{LeWM} checkpoints using offline splits disjoint from all evaluation tasks. Frozen single-level \textsc{LeWM} encodes millimeter-scale cube poses (7.3\,mm), decimeter-scale maze coordinates (13.6\,cm, sharper than the 22.6\,cm top level of 3-level \textsc{H-JEPA-3}), and pixel-accurate room positions (3.0\,px). What flat planning lacks is not visual acuity, but a global travel-time metric and a coarse-to-fine short-hop decomposition.
+
+\section{\method{}}
+\label{sec:method}
+
+\method{} keeps the pretrained single-level JEPA encoder $E_\phi$ and dynamics predictor $P_\phi$ completely frozen. Using only cached latent embeddings $\{z_t\}$ extracted in one pass from the exact same offline trajectories used to train the world model, \method{} trains two compact neural modules in latent space (zero pixel decoding, zero test-time graph) and embeds them in a lazy recursive bisection stack.
+
+\subsection{Asymmetric Quasimetric Compass}
+\label{sec:quasimetric}
+
+\paragraph{Intuition.}
+Straight-line Euclidean distance between two embeddings cuts through walls, treats irreversible actions (such as pushing a T-block or grasping an object) as symmetric, and fluctuates with fast background distractors. A planner instead needs a travel-time ruler $d_\theta(z_a, z_b)$ estimating the shortest number of action blocks needed to move from $z_a$ to $z_b$. This ruler should permit asymmetry ($d_\theta(z_a, z_b) \neq d_\theta(z_b, z_a)$) and must obey the triangle inequality everywhere: the shortest trip from $A$ to $C$ can never exceed stopping at $B$ along the way.
+
+\paragraph{Architecture with exact triangle inequality.}
+Inspired by Interval Quasimetric Embeddings \citep[IQE;][]{wang2022iqe} and Quasimetric Reinforcement Learning \citep[QRL;][]{wang2023qrl}, we project standardized frozen latents $\tilde{z} = (z - \mu) / \sigma$ through a 3-block Pre-LayerNorm residual MLP (hidden width 512) into $K_q = 64$ groups of size $G_q = 8$, yielding $u = f_\theta(z) \in \mathbb{R}^{K_q \times G_q}$. Each group measures a directional bottleneck by blending its maximum positive gap with its mean, and summing across groups accumulates travel time. Given $u = f_\theta(z_a)$ and $v = f_\theta(z_b)$, we apply a small subadditive reverse leak $\epsilon_{\mathrm{rev}} = 0.05$:
+\begin{align}
+    \Delta_{k,j}(u, v) &= \operatorname{ReLU}(u_{k,j} - v_{k,j}) + \epsilon_{\mathrm{rev}} \operatorname{ReLU}(v_{k,j} - u_{k,j}), \label{eq:qm-diff} \\
+    d_\theta(z_a, z_b) &= \alpha \sum_{k=1}^{K_q} w_k \left( \frac{1}{2} \max_{j=1,\dots,G_q} \Delta_{k,j}(u, v) + \frac{1}{2G_q} \sum_{j=1}^{G_q} \Delta_{k,j}(u, v) \right), \label{eq:qm-dist}
+\end{align}
+where $w_k = \operatorname{softplus}(\tilde{w}_k) / K_q > 0$ and $\alpha = \operatorname{softplus}(\tilde{\alpha}) + 10^{-3} > 0$ are positive learned scales.
+
+Because $\phi_\epsilon(x) = \operatorname{ReLU}(x) + \epsilon \operatorname{ReLU}(-x)$ is subadditive ($\phi_\epsilon(x+y) \le \phi_\epsilon(x) + \phi_\epsilon(y)$) for any $\epsilon \ge 0$, and both $\max_j$ and positive weighted averages preserve subadditivity, $d_\theta$ satisfies four properties by construction for all $z_a, z_b, z_c \in \mathbb{R}^D$: identity $d_\theta(z, z) = 0$, nonnegativity $d_\theta(z_a, z_b) \ge 0$, asymmetry up to a 20:1 directional ratio at $\epsilon_{\mathrm{rev}} = 0.05$, and the exact triangle inequality $d_\theta(z_a, z_c) \le d_\theta(z_a, z_b) + d_\theta(z_b, z_c)$. Introducing $\epsilon_{\mathrm{rev}} = 0.05$ eliminates the zero-gradient dead zone of pure $\operatorname{ReLU}(u - v)$ when $u_{k,j} < v_{k,j}$, keeping gradients active during both offline training and gradient-based local control without relaxing the triangle inequality.
+
+\paragraph{Offline latent training objective.}
+Following QRL and asymmetric expectile regression \citep{kostrikov2022iql,wang2023qrl}, we train $d_\theta$ strictly on cached trajectory embeddings with push-apart weight $\beta_{\mathrm{push}} = 0.25$:
+\begin{equation}
+    \mathcal{L}_{\mathrm{QM}}(\theta) = 2.0\,\mathcal{L}_{\mathrm{1\text{-}step}} + 1.0\,\mathcal{L}_{\mathrm{multi}} + \beta_{\mathrm{push}}\,\mathcal{L}_{\mathrm{push}}.
+    \label{eq:qm-loss}
+\end{equation}
+Here $\mathcal{L}_{\mathrm{1\text{-}step}}$ anchors consecutive transitions $(z_t, z_{t+1})$ near 1 block via $4\operatorname{ReLU}(d_\theta - 1)^2 + 0.25\operatorname{SmoothL1}(d_\theta, 1)$. The multi-step upper-bound term $\mathcal{L}_{\mathrm{multi}}$ samples within-episode spans $\Delta \in [1, \Delta_{\max}-1]$ and applies an asymmetric 0.80/0.20 expectile weight to $\operatorname{SmoothL1}(d_\theta(z_t, z_{t+\Delta}), \Delta)$, penalizing overestimates $4\times$ harder than underestimates so the network learns shortcuts when shorter routes exist. Finally, $\mathcal{L}_{\mathrm{push}}$ pushes random cross-episode pairs and time-reversed pairs $(z_{t+\Delta}, z_t)$ toward a soft ceiling $d_{\mathrm{cap}}$ via $\operatorname{softplus}(d_{\mathrm{cap}} - d_\theta)$ (exact pair ratios in \Cref{app:arch}). Because $\mathcal{L}_{\mathrm{1\text{-}step}}$ clamps realizable transitions to at most 1 and the architecture enforces the triangle inequality globally, pushing non-adjacent pairs apart forces $d_\theta$ to compose shortest-path geodesics across overlapping episodes without building any graph.
+
+\subsection{Multimodal Midpoint Flow}
+\label{sec:flow}
+
+\paragraph{Intuition.}
+Consider crossing a room with a central obstacle where going left and going right both take 6 steps. A deterministic Mean-Squared Error (MSE) predictor minimizes squared loss by outputting the average of both routes, placing the predicted subgoal inside the obstacle. A generative midpoint model avoids mode averaging by modeling the full conditional distribution of valid midpoints, so each sample commits cleanly to one physical detour.
+
+\paragraph{Conditional Flow Matching in latent space.}
+We parameterize $p_\psi(z_{\mathrm{mid}} \mid z_a, z_b, \hat{d})$ as a 4-block Adaptive LayerNorm \citep[AdaLN;][]{peebles2023dit} residual MLP (hidden width 512, residual gate biases initialized to 0.5) trained with straight-line optimal-transport Conditional Flow Matching \citep[CFM;][]{lipman2023cfm}. Given standardized within-episode triplets $(\tilde{z}_a, \tilde{z}_{\mathrm{mid}}, \tilde{z}_b)$ with span $\Delta \in [2, \Delta_{\max}]$ and $z_{\mathrm{mid}} = z_{t + \lfloor \Delta/2 \rfloor}$, we condition on $c = [\tilde{z}_a,\, \tilde{z}_b,\, \tilde{z}_b - \tilde{z}_a,\, \log(1 + \hat{d})]$ and a sinusoidal embedding of flow time $\tau$. Following \citet{esser2024sd3}, we sample $\tau = \operatorname{sigmoid}(\xi)$ with $\xi \sim \mathcal{N}(0, 1)$, form $x_\tau = (1-\tau)\varepsilon + \tau \tilde{z}_{\mathrm{mid}}$ for $\varepsilon \sim \mathcal{N}(0, I)$, and regress the constant velocity field:
+\begin{equation}
+    \mathcal{L}_{\mathrm{Flow}}(\psi) = \mathbb{E}_{\tau, \varepsilon, (z_a, z_{\mathrm{mid}}, z_b)} \left[ \left\| v_\psi(x_\tau, \tau, c) - (\tilde{z}_{\mathrm{mid}} - \varepsilon) \right\|_2^2 \right].
+    \label{eq:flow-loss}
+\end{equation}
+During the first 90\% of training steps, we inject 3\% Gaussian noise into $z_b$ on 25\% of samples per batch and $\pm$15\% uniform jitter into $\hat{d}$ on all samples so recursive calls on generated subgoals remain stable.
+
+\paragraph{Parallel sampling, scoring, and footprint.}
+To bisect a segment $(z_a, z_b)$ at test time, we integrate the ODE from $K = 8$ parallel Gaussian seeds using 7 second-order Heun steps plus 1 final first-order Euler step (15 velocity evaluations) to obtain $\{z^{(1)}, \dots, z^{(K)}\}$. We score all $K$ candidates in one batched pass of $d_\theta$ and choose the shortest balanced split:
+\begin{equation}
+\begin{aligned}
+    z_{\mathrm{mid}}^* = \arg\min_{z \in \{z^{(1)},\dots,z^{(K)}\}} \Big[ & d_\theta(z_a, z) + d_\theta(z, z_b) + \lambda_{\mathrm{bal}} \big| d_\theta(z_a, z) - d_\theta(z, z_b) \big| \\
+    & + \lambda_{\mathrm{shrink}} \operatorname{ReLU}\!\big(\max(d_\theta(z_a, z),\, d_\theta(z, z_b)) - 0.85\,\max(\hat{d}, 1.0)\big) \Big],
+\end{aligned}
+\label{eq:mid-select}
+\end{equation}
+with fixed $\lambda_{\mathrm{bal}} = 0.35$ and $\lambda_{\mathrm{shrink}} = 1.0$. In eager PyTorch (without \texttt{torch.compile}) on an RTX 5090, sampling $K=8$ candidates takes 14.16\,ms ($D=192$) and 14.03\,ms ($D=384$) median, and full midpoint selection takes 15.64\,ms and 15.48\,ms, which is negligible next to multi-second local MPC solves. Together, $d_\theta$ (3.52M parameters at $D=192$; 3.61M at $D=384$) and $p_\psi$ (8.63M at $D=192$; 9.13M at $D=384$) total 12.15M--12.74M parameters (48.6--51.0\,MB in fp32) and train in 2.2--3.8 minutes on one A100-40GB GPU for pure neural v2.
+
+\subsection{Lazy Bisection Stack}
+\label{sec:stack}
+
+\paragraph{Intuition.}
+Re-sampling a full subgoal tree from scratch at every replan causes route oscillation whenever left and right detours tie in length. \method{} instead maintains a persistent stack of waypoints $S = [z_{\mathrm{goal}}, z_{\mathrm{mid},1}, \dots, z_{\mathrm{top}}]$. At each replanning step (\Cref{alg:zoom-jepa}), it pops reached or bypassed waypoints, discards a waypoint after two stalled replans, and recursively splits only the immediate leg $(z_{\mathrm{cur}}, z_{\mathrm{top}})$ until it fits within the local planner's short horizon (up to \texttt{max\_depth} $\in \{4, 5, 6\}$: 4 on Cube, 5 on Push-T, TwoRoom, and FourRoom, and 6 on AntMaze).
+
+\begin{algorithm}[t]
+\footnotesize
+\begin{algorithmic}[1]
+\Require Current latent $z_{\mathrm{cur}}$, persistent stack $S$ (bottom $= z_{\mathrm{goal}}$, top $= S[-1]$), frozen $d_\theta, p_\psi$, calibrated $(h_{\max}, h_{\min}, \tau_{\mathrm{pop}}, H_{\min}, H_{\max}, \tau_{\mathrm{zoom}})$
+\While{$|S| > 1$}
+    \State $z_{\mathrm{top}} \gets S[-1]$, $z_{\mathrm{par}} \gets S[-2]$; $d_{\mathrm{top}} \gets d_\theta(z_{\mathrm{cur}}, z_{\mathrm{top}})$, $d_{\mathrm{par}} \gets d_\theta(z_{\mathrm{cur}}, z_{\mathrm{par}})$
+    \If{$d_{\mathrm{top}} \le \tau_{\mathrm{pop}}$ \textbf{or} $\|z_{\mathrm{cur}} - z_{\mathrm{top}}\|_2 \le 0.9\,d_1$ \textbf{or} $d_{\mathrm{par}} \le \min(h_{\max}, d_{\mathrm{top}} + 0.35)$ \textbf{or} $d_{\mathrm{par}} \le \min(2.5, 0.85\,h_{\max})$}
+        \State Pop $S[-1]$; reset stall counter
+    \Else
+        \State \textbf{break}
+    \EndIf
+\EndWhile
+\If{$|S| > 1$ \textbf{and} $d_\theta(z_{\mathrm{cur}}, S[-1]) \ge d_{\mathrm{prev}} - 0.15$ for 2 consecutive replans}
+    \State Pop $S[-1]$; reset stall counter
+\EndIf
+\While{$|S| - 1 < \text{max\_depth}$}
+    \State $d_{\mathrm{top}} \gets d_\theta(z_{\mathrm{cur}}, S[-1])$; \textbf{if} $d_{\mathrm{top}} \le h_{\max}$ \textbf{then break}
+    \State Sample $K=8$ candidates $\{z^{(k)}\} \sim p_\psi(\cdot \mid z_{\mathrm{cur}}, S[-1], d_{\mathrm{top}})$ via 7 Heun + 1 Euler ODE steps
+    \State Select $z_{\mathrm{mid}}^*$ via \Cref{eq:mid-select}; \textbf{if} $d_\theta(z_{\mathrm{cur}}, z_{\mathrm{mid}}^*) \ge 0.95\,d_{\mathrm{top}}$ \textbf{then break}
+    \State Push $z_{\mathrm{mid}}^*$ onto $S$
+\EndWhile
+\State $z_{\mathrm{tgt}} \gets S[-1]$, $d_{\mathrm{tgt}} \gets d_\theta(z_{\mathrm{cur}}, z_{\mathrm{tgt}})$; $H_{\mathrm{eff}} \gets \operatorname{clamp}(\operatorname{round}(d_{\mathrm{tgt}}), H_{\min}, H_{\max})$ (or fixed $H_{\mathrm{local}}$)
+\State Run frozen local planner (CEM or \texttt{GradientSolver}) toward $z_{\mathrm{tgt}}$ with horizon $H_{\mathrm{eff}}$
+\If{optional choke-point zoom enabled \textbf{and} $\text{cost} > \tau_{\mathrm{zoom}}$ \textbf{and} $d_{\mathrm{tgt}} > h_{\min}$ \textbf{and} $|S|-1 < \text{max\_depth}$}
+    \State Bisect $(z_{\mathrm{cur}}, z_{\mathrm{tgt}})$; \textbf{if} $d_\theta(z_{\mathrm{cur}}, z_{\mathrm{mid}}^*) < 0.92\,d_{\mathrm{tgt}}$ \textbf{then} push $z_{\mathrm{mid}}^*$ and re-solve once before acting
+\EndIf
+\end{algorithmic}
+\caption{Lazy coarse-to-fine subgoal proposal in \method{}. Steps 1--8 pop reached or bypassed waypoints; steps 9--11 discard stalled waypoints; steps 12--17 lazily bisect only the immediate leg $(z_{\mathrm{cur}}, S[-1])$; steps 18--22 invoke the frozen short-horizon local planner. Optional choke-point extra zoom (steps 20--22) is enabled on Push-T adaptive, OGBench-Cube $\mathrm{RH}=1$, and TwoRoom audit runs, and disabled on Visual AntMaze, FourRoom Distractors, and strict OGBench-Cube $\mathrm{RH}=2$.}
+\label{alg:zoom-jepa}
+\end{algorithm}
+
+\paragraph{Offline self-calibration.}
+Hardcoded split thresholds such as $h_{\max} = 5.5$ break silently when dense datasets compress the learned quasimetric scale (\Cref{sec:lesson-scale}). We calibrate all planning thresholds strictly from offline statistics with zero access to evaluation tasks, using $\bar{d}_{\theta,\mathrm{rand}}$ (always computed on \texttt{z\_train}) alongside offline Euclidean $d_1$, $d_{\mathrm{rand}}$, and $\mathrm{sat} = d_1 / d_{\mathrm{rand}}$ (from \texttt{z\_train} on Push-T and TwoRoom, and cached held-out \texttt{z\_val} disjoint from all 50 official evaluation tasks on AntMaze, Cube, and FourRoom):
+\begin{equation}
+\begin{aligned}
+    h_{\max} &= \min\!\big(h_{\max,0},\; 0.55\,\bar{d}_{\theta,\mathrm{rand}}\big), \\
+    \tau_{\mathrm{pop}} &= \min\!\big(\tau_{\mathrm{pop},0},\; 0.30\,\bar{d}_{\theta,\mathrm{rand}}\big), \qquad
+    h_{\min} = \min\!\big(h_{\min,0},\; 0.30\,\bar{d}_{\theta,\mathrm{rand}}\big),
+\end{aligned}
+\label{eq:self-cal}
+\end{equation}
+where $h_{\max,0} \approx 1.1\text{--}1.2\,H_{\mathrm{local}}$ (5.5 for $H=5$, 4.8 for $H=4$, and 2.4 for $H=2$). We pair this with a saturation-gated horizon floor $H_{\min} = H_{\mathrm{local}}$ when $\mathrm{sat} \ge 0.5$ and $H_{\min,0}$ otherwise (matching the exact saturation threshold of \citet{oved2026shorthops}), and extra-zoom cost threshold $\tau_{\mathrm{zoom}} = \min(1.35\,d_1^2,\, 0.65\,d_{\mathrm{rand}}^2)$.
+
+\paragraph{Pure neural v2 versus offline-stitched v3.}
+By default (\method{} v2), both $d_\theta$ and $p_\psi$ train strictly on within-episode pairs, so no graph is ever built during training or testing. On multi-corridor Visual AntMaze, we also evaluate an optional variant (\method{} v3) that constructs a temporary $k$-NN graph offline only to sample 300k cross-episode shortest-path triplets (4.9\,min neural training plus 1.4\,min offline triplet synthesis, roughly 6.3\,min total), adding $+1.0\,\mathcal{L}_{\mathrm{stitch}}$ on $d_\theta$ and mixing 50/50 stitched triplets into $p_\psi$, then discarding the graph before testing ($O(1)$ test-time memory). As \Cref{sec:antmaze} shows, pure graph-free v2 matches v3 in peak accuracy while v3 lowers seed variance and evaluation latency.
+
+\subsection{Quasimetric Local Cost}
+\label{sec:qmcost}
+
+\paragraph{Intuition.}
+When a scene contains a randomly teleporting visual distractor, $d_\theta$ learns to ignore it because random teleports carry zero information about travel-time step count. Once a subgoal $z_{\mathrm{tgt}}$ is passed to local gradient MPC, however, raw Euclidean error $\|\hat{z}_k - z_{\mathrm{tgt}}\|_2^2$ still backpropagates noisy gradients from distractor mismatches baked into the frozen encoder. Reusing the exact same frozen $d_\theta$ as a differentiable terminal cost replaces \Cref{eq:flat-mpc} with zero retraining and zero extra parameters:
+\begin{equation}
+    J_{\mathrm{QM}}(a_{0:H-1}) = \sum_{k = H - W + 1}^{H} d_\theta\!\left(\hat{z}_k(z_t, a_{0:k-1}),\; z_{\mathrm{tgt}}\right)^2.
+    \label{eq:qm-cost}
+\end{equation}
+Because $\epsilon_{\mathrm{rev}} = 0.05$ keeps gradients non-vanishing everywhere, \texttt{GradientSolver} backpropagates cleanly through $d_\theta \circ P_\phi$ into actions. As \Cref{sec:qmcost-law} demonstrates, \textsc{QM-Cost} follows a sharp regime law separating distractor-dominated navigation from fine-grained spatial control.
+
+\section{Experimental Setup}
+\label{sec:protocol}
+
+\paragraph{Five benchmarks and zero evaluation leakage.}
+We evaluate \method{} across all five 2026 JEPA planning suites using official frozen checkpoints and exact same-data splits. On \textsc{Push-T} and \textsc{TwoRoom} (224$\times$224 RGB, official \texttt{quentinll/lewm-pusht} and \texttt{lewm-tworooms} checkpoints with \texttt{CEMSolver}, $B=5$, $H=5$, 300 samples, 30 iterations), we enforce a deterministic disjoint split of 2,000 training episodes (50,174 blocks Push-T; 38,083 TwoRoom) and 100 paired held-out long test episodes (length $\ge 85$) evaluated at $h \in \{25, 50, 75\}$ steps. Whereas \citet{oved2026shorthops} used roughly 4,000 Push-T training episodes, every arm in our tables shares the identical 2,000-episode split and 100 test episodes.
+
+We further evaluate all three 3-to-4-level simulated benchmarks of \citet{zhang2026hjepa} under their pinned simulator stack, official 3-seed HuggingFace checkpoints (seeds 42, 43, 44), and bit-identical normalizers (\Cref{app:arch,app:repro}): \textsc{Visual AntMaze} (64$\times$64 back-facing RGB plus 27-d proprioception without global coordinates, 350-step budget, 25,000 training episodes, 50 official 3-cell tasks), \textsc{OGBench-Cube} (pure-vision 224$\times$224 RGB, 30-step budget, \texttt{batch\_size=1}, 9,800 expert training episodes via \texttt{split\_cube.py}, 50 official pickup tasks), and \textsc{FourRoom Distractors} (224$\times$224 RGB, random closed doors at $p=0.5$, single distractor dot \texttt{d1} teleporting every $\tau=35$ steps on average, 210-step budget, 3,750 training episodes, 50 official 2-room-crossing tasks). \citet{zhang2026hjepa} also evaluate 2-level \textsc{H-JEPA-2} on gradient-planner Push-T and real-robot DROID, which lie outside our frozen-\textsc{LeWM} suite.
+
+\paragraph{Three-way \textsc{ShortHops} veto parity.}
+Algorithm 1 of \citet{oved2026shorthops} applies a saturation-gated post-solver direct-goal veto for CEM ($W=1$): when $\mathrm{sat} < 0.5$ and graph distance exceeds $h + m$ ($m=2$), the planner solves directly toward $z_{\mathrm{goal}}$ and accepts the direct plan if predicted terminal cost $c \le d_1^2$. For \textsc{H-JEPA}'s \texttt{GradientSolver} summing squared terminal error over $W = 2$ steps, our principled adaptation checks predicted terminal cost $\le W \cdot d_1^2$ computed directly from \texttt{res\_direct["predictions"]["predicted\_embed\_0"]} (since upstream \texttt{GradientSolver.solve()} omits \texttt{"costs"}, whereas \texttt{CEMSolver} on Push-T natively returns \texttt{"costs"}). Because True Exact Veto helps \textsc{ShortHops} on Push-T and FourRoom but degrades it under unconstrained gradient shooting on AntMaze and Cube (\Cref{sec:lesson-veto}), we report both True Exact-Veto and No-Veto \textsc{ShortHops} in our main tables and always compare \method{} against \textsc{ShortHops}'s stronger valid variant on each benchmark. Our earlier Euclidean-proxy implementation is quarantined to \Cref{sec:lesson-veto}.
+
+\paragraph{Replan-frequency parity and strict statistical policy.}
+Whenever an adaptive variant replans more frequently ($\mathrm{RH}=1$ on Cube or adaptive $H_{\mathrm{eff}}$ on Push-T), we evaluate matched baselines at both cadences ($\mathrm{RH}=2$ vs.\ $\mathrm{RH}=2$, $\mathrm{RH}=1$ vs.\ $\mathrm{RH}=1$, $\mathrm{RH}=5$ vs.\ $\mathrm{RH}=5$, and $\mathrm{RH}=3$ vs.\ $\mathrm{RH}=3$). Because seeds 42--44 evaluate the same 50 fixed tasks, pooling $3 \times 50 = 150$ trials as independent Bernoulli draws underestimates variance. We strictly exclude pseudo-i.i.d.\ $n=150$ binomial tests against published means and report only: (i) task-clustered ($n=50$) paired $t$-tests, Wilcoxon signed-rank tests, and exact sign tests (episode-clustered $n=100$ on Push-T and TwoRoom); (ii) 3-seed paired $t$-tests ($df=2$) against local reproductions; and (iii) exact unrounded 3-seed Welch $t$-tests against published 3-seed means \citep[][Fig.~6]{zhang2026hjepa}.
+
+\paragraph{Verbatim baseline audits and total compute.}
+Running the untouched upstream \texttt{planning\_eval.py} of \citet{zhang2026hjepa} (\texttt{chunk\_size=1}, \texttt{batch\_size=1}) on Seed 42 yields 60.0\% in 6,807\,s on Visual AntMaze \textsc{H-JEPA-3} (vs.\ our batched 56.0\% in 1,326\,s) and 48.0\% in 282\,s on OGBench-Cube \textsc{H-JEPA-4} (vs.\ our \texttt{chunk\_size=10} 56.0\% in 283\,s), confirming zero baseline handicapping. Every benchmark reports 3-seed $\text{mean} \pm \text{SE}$ under unified $\epsilon_{\mathrm{rev}} = 0.05$ and offline random-pair calibration. Total Modal A100-40GB cloud spend across the entire study, including verbatim audits, the 48-run hardening sprint, and 9 true exact-veto runs, is \$61.20 (\Cref{app:repro}).
+
+\section{Five-Benchmark Evaluation}
+\label{sec:results}
+
+\Cref{fig:master} and \Cref{tab:master} summarize our complete hardened evaluation across all five benchmarks. Keeping single-level \textsc{LeWM} completely frozen, graph-free \method{} lifts flat planning by +50.0 to +69.3\,pp on every domain while running faster than Flat \textsc{LeWM} everywhere.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig2_five_benchmark_sweep.pdf}
+    \caption{Five-benchmark evaluation across \textsc{Push-T} ($h=75$, 2k train eps), \textsc{TwoRoom} ($h=75$, 2k train eps), \textsc{Visual AntMaze} (350-step budget), \textsc{OGBench-Cube} (strict $\mathrm{RH}=2$ parity and adaptive $\mathrm{RH}=1$), and \textsc{FourRoom Distractors} (single teleporting distractor \texttt{d1}). Bars show 3-seed mean success rates with 3-seed SE error bars (Push-T and TwoRoom baselines are paired $n=100$ single-seed runs); diamonds mark published 3-seed means of \citet{zhang2026hjepa}. Each \textsc{ShortHops} bar plots the stronger valid arm on that benchmark (True Exact Veto on Push-T 58.0\% and FourRoom 98.7\%; No-Veto on AntMaze 87.3\% and Cube 26.7\%; veto OFF on TwoRoom 76.0\%); both variants are tabulated in \Cref{tab:master,tab:veto-audit}.}
+    \label{fig:master}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}p{2.25cm}p{2.1cm}p{2.65cm}p{2.5cm}p{2.65cm}p{4.25cm}@{}}
+\toprule
+\textbf{Benchmark} & \textbf{Flat \textsc{LeWM}} (1-Lvl) & \textbf{\textsc{ShortHops}} (True Veto / No-Veto) & \textbf{\textsc{H-JEPA} / \textsc{HWM}} (Repro / Pub.) & \textbf{\method{} v2} (0-Graph, 1-Lvl) & \textbf{Statistical Tests} (\texttt{T50}: $n=50$; \texttt{S3}: 3-seed) \\
+\midrule
+\textbf{Push-T} ($h=75$, $n=100$, 2k eps) & 16.0\% (5.39 sol) & \textbf{58.0\%} True Veto (6.95 sol, 50k) \newline \emph{48.0\% No-Veto} & n/a & \textbf{67.3 $\pm$ 1.9\%} (7.10 sol) \newline \emph{Strict RH5 (s42):} 61.0\% (4.74 sol) & vs.\ Flat: +51.3\,pp ($p=2.53{\times}10^{-16}$) \newline vs.\ Best ShortHops (True Veto): +9.3\,pp ($t=1.76$, $p=0.0813$) \\
+\midrule
+\textbf{TwoRoom} ($h=75$, $n=100$, 2k eps) & 30.0\% (4.98 sol) & \textbf{76.0\%} (veto OFF, 4.32 sol, 38k) & n/a & \textbf{82.0 $\pm$ 1.7\%} (4.44 sol, RH5) & vs.\ Flat: +52.0\,pp ($p=3.90{\times}10^{-19}$) \newline vs.\ ShortHops: +6.0\,pp ($p=0.174$) \\
+\midrule
+\textbf{Visual AntMaze} (3-seed, 350\,st, RH2) & 16.7 $\pm$ 1.8\% (2,612\,s) & 79.3 $\pm$ 3.7\% True Veto (1,408\,s) \newline \textbf{87.3 $\pm$ 3.5\%} No-Veto (500k; s42 1-pass 883\,s) & \textsc{H-JEPA-3}: 67.3 $\pm$ 5.7\% (1,230\,s) \newline \emph{Pub:} 73.3 $\pm$ 3.5\% & \textbf{86.0 $\pm$ 4.2\%} (v2, 1,302\,s, 202\,st) \newline \textbf{84.7 $\pm$ 1.8\%} (v3, 1,051\,s, 229\,st) & vs.\ \textsc{H-JEPA-3} repro: +18.7\,pp (\texttt{T50} $p=0.00114$, \texttt{S3} $p=0.00881$) \newline vs.\ Pub: Welch $p=0.0818$ (v2), $0.0637$ (v3) \newline vs.\ ShortHops: +6.7\,pp True Veto ($p=0.115$); tie No-Veto ($p=0.719$) \\
+\midrule
+\textbf{OGBench-Cube} (3-seed, 30\,st, bs=1) & 23.3 $\pm$ 2.4\% (RH2, 301\,s) \newline 26.7 $\pm$ 1.8\% (RH1, 455\,s) & 5.3 $\pm$ 2.7\% True Veto (385\,s, 91\% veto) \newline \textbf{26.7 $\pm$ 3.5\%} No-Veto (402k) & \textsc{H-JEPA-4}: 54.0 $\pm$ 7.6\% (RH2, 263\,s) \newline 31.3 $\pm$ 2.7\% (RH1, 454\,s) \newline \emph{Pub:} 62.7 $\pm$ 2.4\% & \textbf{73.3 $\pm$ 2.7\%} (RH2, 210\,s) \newline \textbf{80.0 $\pm$ 3.1\%} (RH1, 228\,s, 10.5\,st) & RH2 vs.\ Best ShortHops (No-Veto): +46.7\,pp (\texttt{T50} $p=2.42{\times}10^{-12}$, \texttt{S3} $p=0.000815$); vs.\ True Veto: +68.0\,pp ($p=1.56{\times}10^{-21}$) \newline RH2 vs.\ \textsc{H-JEPA-4}: +19.3\,pp repro ($p=0.00186$); +10.6\,pp pub (Welch $p=0.0420$) \newline RH1 vs.\ \textsc{H-JEPA-4} (RH1): +48.7\,pp (\texttt{T50} $p=2.14{\times}10^{-13}$, \texttt{S3} $p=0.000188$) \\
+\midrule
+\textbf{FourRoom Distractors} (3-seed, 210\,st, RH2) & 38.7 $\pm$ 7.7\% (L2, 1,226\,s) \newline 98.0 $\pm$ 1.2\% (QM, 780\,s) & \textbf{98.7 $\pm$ 1.3\%} True Veto (400\,s, 304k) \newline \emph{96.0 $\pm$ 2.0\% No-Veto} & \textsc{H-JEPA-3}: 95.3 $\pm$ 2.7\% / \emph{Pub 96.0\%} \newline \textsc{HWM-3}: 97.3 $\pm$ 1.8\% / \emph{Pub 99.3\%} & \textbf{98.7 $\pm$ 0.7\%} (L2, 374\,s) \newline \textbf{100.0 $\pm$ 0.0\%} (QM, 471\,s, 127\,st) & vs.\ \textsc{H-JEPA-3} repro: +4.7\,pp (\texttt{T50} $p=0.00683$, sign $p=0.0156$, $-46.4$\,st) \newline vs.\ Best ShortHops (True Veto): ceiling tie (+1.3\,pp, \texttt{T50} $p=0.159$, 2W/0L) \newline vs.\ Pub \textsc{HWM-3}: ceiling tie (Welch $p=0.423$, $-40.3$\,st) \\
+\bottomrule
+\end{tabular}}
+\caption{Master hardened 5-benchmark scoreboard ($\mathrm{RH}$ = receding horizon in 5-step action blocks; sol = CEM solves per episode; st = 3-seed mean steps to success; W/L = paired trial wins and losses). Both True Exact-Veto and No-Veto \textsc{ShortHops} arms are listed, with the stronger arm bolded; the full 3-way veto audit appears in \Cref{tab:veto-audit}. Wall-clock times are 3-seed means over all 50 evaluation tasks on one A100-40GB GPU (exact \texttt{gd\_batch\_size} settings in \Cref{app:arch}; per-seed splits in \Cref{app:perseed}).}
+\label{tab:master}
+\end{table}
+
+\subsection{Combinatorial 3D Manipulation}
+\label{sec:cube}
+
+\textsc{OGBench-Cube} exposes the structural divide between discrete replay graphs and generative subgoal synthesis. Because initial gripper pose, cube position, and target placement vary continuously in 3D, a 401,800-node, 3.21M-edge \textsc{ShortHops} graph rarely contains a recorded training frame along an unseen $(\text{arm}, \text{cube}_{\mathrm{start}}, \text{cube}_{\mathrm{goal}})$ trajectory. Consequently, \textsc{ShortHops}'s stronger No-Veto arm lifts Flat \textsc{LeWM} by only +3.3\,pp (23.3\% to 26.7 $\pm$ 3.5\%). Enabling True Exact Post-Solver Veto drops Cube \textsc{ShortHops} further to 5.3 $\pm$ 2.7\% (8/150) because unconstrained \texttt{AdamW} gradient shooting exploits predictor blind spots, producing median predicted costs 3$\times$ below threshold (13.48 vs.\ 40.82) and firing false direct vetoes on 91.3\% of opportunities (\Cref{sec:lesson-veto}).
+
+\method{}'s conditional flow instead synthesizes physically coherent grasp-and-lift midpoints conditioned directly on the current and goal images. Under strict 3-replan parity ($H=2$, $\mathrm{RH}=2$, one-quarter the unroll compute of Flat \textsc{LeWM}), graph-free \method{} v2 achieves 73.3 $\pm$ 2.7\% (110/150) in 210.3\,s, faster than both Flat \textsc{LeWM} (301.0\,s) and 4-level \textsc{H-JEPA-4} (263.4\,s).
+
+At strict $\mathrm{RH}=2$ parity, \method{} beats \textsc{ShortHops}'s stronger No-Veto arm by +46.7\,pp ($p = 2.42 \times 10^{-12}$, 3-seed $p = 0.000815$) and True Exact-Veto \textsc{ShortHops} by +68.0\,pp ($p = 1.56 \times 10^{-21}$, 3-seed $p = 0.00458$). It beats reproduced \textsc{H-JEPA-4} (54.0 $\pm$ 7.6\%) by +19.3\,pp ($p = 0.00186$, Wilcoxon $p = 0.00373$), beats verbatim \texttt{chunk\_size=1} \textsc{H-JEPA-4} (48.0\% on Seed 42) by +28.0\,pp (McNemar $p = 0.00661$), and exceeds the published 4-level \textsc{H-JEPA-4} result (62.7 $\pm$ 2.4\%) by +10.6\,pp (exact unrounded 3-seed Welch $t = 2.96$, $p = 0.0420$). Adaptive $\mathrm{RH}=1$ replanning lifts \method{} further to 80.0 $\pm$ 3.1\% (120/150; +17.3\,pp over published \textsc{H-JEPA-4}, Welch $p = 0.0127$) while cutting steps by 32\% (15.4 to 10.5 steps; \Cref{sec:replan-parity}).
+
+\subsection{Long-Horizon 3D Locomotion}
+\label{sec:antmaze}
+
+On \textsc{Visual AntMaze}, an 8-degree-of-freedom (8-DOF) quadruped navigates 3 maze grid cells within 350 steps using 64$\times$64 back-facing RGB plus proprioception, trained on 12,500 exploration episodes and 12,500 \texttt{stitch} episodes \citep[400 steps each;][App.~B]{zhang2026hjepa}. Flat \textsc{LeWM} drops to 16.7 $\pm$ 1.8\% (2,612\,s), whereas 3-level \textsc{H-JEPA-3} achieves 67.3 $\pm$ 5.7\% in our 3-seed reproduction (60.0\% in 6,807\,s under untouched verbatim \texttt{bs=1} on Seed 42; 73.3 $\pm$ 3.5\% published).
+
+Operating strictly on frozen single-level \texttt{ant\_lewm}, pure graph-free \method{} v2 reaches 86.0 $\pm$ 4.2\% (129/150, 201.9 steps), outperforming Flat \textsc{LeWM} by +69.3\,pp ($p = 8.18 \times 10^{-19}$, 3-seed $p = 0.00148$) and reproduced \textsc{H-JEPA-3} by +18.7\,pp (95\% CI $[7.8, 29.5]$, task-clustered $p = 0.00114$, Wilcoxon $p = 0.000462$, 3-seed $p = 0.00881$; vs.\ published 73.3\%, exact Welch $p = 0.0818$ at $df = 3.89$). Against untouched verbatim \texttt{bs=1} \textsc{H-JEPA-3} (6,807\,s), \method{} runs 5.2$\times$ (v2) to 6.5$\times$ (v3) faster.
+
+Three additional AntMaze findings clarify the design space. First, under True Exact Post-Solver Veto (firing on 37.5\% of opportunities), 500k-node \textsc{ShortHops} (499,932 nodes, 4.00M $k$-NN edges) drops by $-$8.0\,pp ($p = 0.0443$) to 79.3 $\pm$ 3.7\% (1,408\,s), which both \method{} v2 (86.0\%, +6.7\,pp, $p = 0.115$) and v3 (84.7\%, 1,051\,s, 1.34$\times$ faster) surpass. Against \textsc{ShortHops}'s stronger No-Veto arm (87.3 $\pm$ 3.5\%, 131/150), however, zero-graph \method{} v2 ($p = 0.719$) and v3 ($p = 0.485$) statistically tie, and true single-pass No-Veto \textsc{ShortHops} finishes Seed 42 in 883.0\,s (faster than \method{}'s 1,051--1,302\,s; the 1,500\,s time in \Cref{tab:perseed} reflects the double-pass dead-code run). On a static maze with dense offline coverage, graph search is near-optimal and fast; \method{}'s gains are $O(1)$ graph memory and shorter executions (201.9 vs.\ 231.2 steps).
+
+Second, our hypothesis that offline-stitched cross-episode triplets (v3) would raise peak accuracy over within-episode training (v2) is falsified: pure neural v2 (86.0 $\pm$ 4.2\%, peaking at 92.0\% on Seed 44) matches v3 (84.7 $\pm$ 1.8\%, $p = 0.743$) because $d_\theta$'s triangle inequality composes corridors zero-shot. Offline stitching instead acts as a variance stabilizer and speed improvement, halving seed SE (4.2\% to 1.8\%, with 103 wins to 1 loss against Flat) and cutting evaluation time by 19.3\%. Third, running \method{} v3 inside \textsc{H-JEPA-3}'s coarser Level-3 space (22.6\,cm $k$-NN) drops Seed-42 success from 88.0\% to 32.0\% (28 wins, 0 losses for Level 1), confirming that sharp single-level latents pair much better with local motor control.
+
+\subsection{Dynamic Distractor Navigation}
+\label{sec:fourroom}
+
+\textsc{FourRoom Distractors} combines randomly closed doors ($p=0.5$) with a single brightly colored distractor dot (\texttt{d1}) teleporting every $\tau=35$ steps on average. Flat \textsc{LeWM} achieves only 38.7 $\pm$ 7.7\% (1,226\,s). Within the \textsc{H-JEPA} suite, 3-level \textsc{H-JEPA-3} \citep[95.3 $\pm$ 2.7\% repro; 96.0\% pub;][]{zhang2026hjepa} trains abstract upper-level encoders, whereas prior 3-level \textsc{HWM-3} \citep[97.3 $\pm$ 1.8\% repro; 99.3\% pub;][]{zhang2026hwm} keeps identity upper encoders over a shared level-1 latent space to decompose temporal horizons without separate visual abstraction.
+
+On frozen single-level \texttt{fourroom\_lewm}, standard \method{} v2 with Euclidean local cost already achieves 98.7 $\pm$ 0.7\% (148/150) in 373.7\,s, running 3.28$\times$ faster than Flat, 1.53$\times$ faster than \textsc{H-JEPA-3}, and matching True Exact-Veto 304k-node \textsc{ShortHops} (98.7 $\pm$ 1.3\%, 399.6\,s, $p=1.0$) with zero replay graph. Enabling zero-retraining \textsc{QM-Cost} eliminates the remaining two misses to reach 100.0 $\pm$ 0.0\% (150/150) across all three seeds in 470.6\,s and 126.8 mean steps: +61.3\,pp over Flat L2 ($p = 6.51 \times 10^{-17}$, 3-seed $p = 0.0154$), +4.7\,pp over reproduced \textsc{H-JEPA-3} ($p = 0.00683$, exact sign $p = 0.0156$, 46.4 fewer steps), +2.7\,pp over reproduced \textsc{HWM-3} ($p = 0.0443$, 40.3 fewer steps), and tied at the ceiling with True Exact-Veto \textsc{ShortHops} (98.7\%, $p = 0.159$; +4.0\,pp over No-Veto 96.0\%, $p = 0.0324$) and published \textsc{HWM-3} (99.3\%, Welch $p = 0.423$).
+
+\subsection{Multi-Horizon 2D Control}
+\label{sec:pusht-tworoom}
+
+\Cref{tab:pusht-tworoom} reports all three horizons ($h = 25, 50, 75$ steps) and replan-frequency controls on \textsc{Push-T} and \textsc{TwoRoom}. Two behavioral patterns stand out. First, simply replanning more often does not rescue baselines on Push-T: truncating 5-block CEM plans to $\mathrm{RH}=3$ under terminal-only \texttt{LeWM.criterion}, fixed $H=5$, and \texttt{init\_action=None} causes a receding-horizon Zeno effect that breaks pushing momentum, dropping Flat to 10.0\% and \textsc{ShortHops} to 21.0\%. \method{}'s adaptive horizon succeeds because it shrinks $H_{\mathrm{eff}}$ to match its short subgoal distance (mean $H_{\mathrm{eff}} = 3.18$ blocks). Even locked to strict $\mathrm{RH}=5$ (4.74 solves/ep, 32\% fewer solves than True Exact-Veto \textsc{ShortHops}'s 6.95), graph-free \method{} still reaches 61.0\% (+45.0\,pp vs.\ Flat, $p = 5.68 \times 10^{-10}$; +3.0\,pp over \textsc{ShortHops}).
+
+Second, on saturated TwoRoom ($\mathrm{sat}=0.879$), saturation-aware calibration locks $H_{\min}=5$ automatically, achieving 82.0 $\pm$ 1.7\% (+52.0\,pp vs.\ Flat, $p = 3.90 \times 10^{-19}$; +6.0\,pp vs.\ \textsc{ShortHops}, $p = 0.174$). \Cref{fig:qualitative} displays real simulator rollouts across four benchmarks.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Environment} & \textbf{Planner} & $h=25$ & $h=50$ & $\mathbf{h=75}$ & $h=75$ Solves/Ep & $h=75$ Wall (s) \\
+\midrule
+\textsc{Push-T} & Flat \textsc{LeWM} CEM ($\mathrm{RH}=5$) & 79.0\% & 41.0\% & 16.0\% & 5.39 & 258.1 \\
+\textsc{Push-T} & Flat \textsc{LeWM} CEM ($\mathrm{RH}=3$ check) & 10.0\% & 16.0\% & 10.0\% & 9.55 & 409.5 \\
+\textsc{Push-T} & \textsc{ShortHops} (True Exact Veto, $\mathrm{RH}=5$, 50k) & 83.0\% & 66.0\% & 58.0\% & 6.95 & 309.4 \\
+\textsc{Push-T} & \textsc{ShortHops} (True Exact Veto, $\mathrm{RH}=3$ check) & 16.0\% & 23.0\% & 21.0\% & 13.44 & 562.8 \\
+\textsc{Push-T} & \textbf{\method{} v2 (Unified 3-seed, Adaptive)} & \textbf{85.0 $\pm$ 1.7\%} & \textbf{74.7 $\pm$ 1.8\%} & \textbf{67.3 $\pm$ 1.9\%} & 7.10 & 251.6 \\
+\textsc{Push-T} & \method{} v2 (Strict $\mathrm{RH}=5$, s42) & 74.0\% & 68.0\% & 61.0\% & \textbf{4.74} & \textbf{237.5} \\
+\midrule
+\textsc{TwoRoom} & Flat \textsc{LeWM} CEM ($\mathrm{RH}=5$) & 82.0\% & 46.0\% & 30.0\% & 4.98 & 236.1 \\
+\textsc{TwoRoom} & \textsc{ShortHops} (Veto OFF at $\mathrm{sat}=0.88$, 38k) & 85.0\% & 83.0\% & 76.0\% & 4.32 & 206.4 \\
+\textsc{TwoRoom} & \textbf{\method{} v2 (Unified 3-seed, $\mathrm{RH}=5$)} & \textbf{90.3 $\pm$ 0.9\%} & \textbf{82.7 $\pm$ 1.2\%} & \textbf{82.0 $\pm$ 1.7\%} & 4.44 & 232.3 \\
+\bottomrule
+\end{tabular}
+\caption{Full 3-horizon evaluation and replan-frequency parity on \textsc{Push-T} and \textsc{TwoRoom} (2,000 training episodes, 100 disjoint held-out test episodes). On Push-T, \texttt{CEMSolver} natively returns elite \texttt{"costs"}, so True Exact-Veto \textsc{ShortHops} executes genuinely (6.95 CEM solves/ep at $h=75$), matching unified \method{} v2 (7.10 solves/ep) while trailing by 9.3\,pp at higher wall-clock time.}
+\label{tab:pusht-tworoom}
+\end{table}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig6_qualitative_rollouts.pdf}
+    \caption{Real rendered simulator rollout comparisons across four benchmarks: 2D \textsc{Push-T} (Ep.\ \#1410, \method{} v2 solving in 31 steps vs.\ Flat failing at 150 steps), 3D \textsc{Visual AntMaze} (Task \#15, top-down maze map plus back-facing 64$\times$64 RGB, \method{} v3 solving in 291 steps vs.\ Flat stalling at 350 steps), 3D \textsc{OGBench-Cube} (Task \#04, \method{} v2 solving in 13 steps vs.\ Flat missing the block), and \textsc{FourRoom Distractors} (Task \#16, \method{} v2 \textsc{QM-Cost} solving in 98 steps vs.\ Flat chasing the teleporting distractor). Flat \textsc{LeWM} stalls, misses contact, or tracks background noise, whereas zero-graph \method{} steers cleanly to each target.}
+    \label{fig:qualitative}
+\end{figure}
+
+\section{Why Does \method{} Work?}
+\label{sec:ablations}
+
+A headline benchmark score is only informative when we isolate which components cause the gain and where each component stops helping. We conduct three causal ablations across all benchmarks.
+
+\subsection{Flow Versus Deterministic Midpoints}
+\label{sec:flow-ablation}
+
+To test whether generative flow matching is necessary rather than simpler deterministic MSE regression, \Cref{tab:flow-mse} and \Cref{fig:causal}b compare \texttt{ConditionalMidpointFlow} ($K=8$) against \texttt{DeterministicMSEMidpoint} across all five benchmarks, sharing the identical frozen $d_\theta$, hidden width (512), and residual depth (4 blocks). On every non-ceiling benchmark, multimodal Flow outperforms deterministic MSE by +8.0 to +13.3\,pp, reaching statistical significance on Push-T ($p=0.0357$), Visual AntMaze ($p=0.0279$), and OGBench-Cube ($p=0.00363$), where Flow also cuts seed SE by more than half (7.2\% to 2.7\%).
+
+One capacity nuance deserves noting: \texttt{DeterministicMSEMidpoint} matches width and residual depth but omits AdaLN modulation and flow-time embeddings (4.60M vs.\ 8.63M parameters at $D=192$; 4.99M vs.\ 9.13M at $D=384$; \Cref{app:arch}). Equalizing total parameter count via a wider MSE MLP remains a clean follow-up control.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{lcccl}
+\toprule
+\textbf{Benchmark} & \textbf{Deterministic MSE} & \textbf{Multimodal Flow ($K=8$)} & \textbf{Flow Gain} & \textbf{Paired Significance} \\
+\midrule
+\textsc{Push-T} ($h=75$, v1 s42, $n=100$) & 62.0\% & \textbf{74.0\%} & \textbf{+12.0\,pp} & McNemar $p=0.0357$ (20W / 8L) \\
+\textsc{TwoRoom} ($h=75$, \texttt{v2\_audit} s42, $n=100$) & 75.0\% & \textbf{83.0\%} & \textbf{+8.0\,pp} & McNemar $p=0.1686$ (17W / 9L) \\
+\textsc{Visual AntMaze} (3-seed, $n=150$) & 75.3 $\pm$ 3.3\% & \textbf{86.0 $\pm$ 4.2\%} & \textbf{+10.7\,pp} & Task-clustered $p=0.0279$ (30W / 14L) \\
+\textsc{OGBench-Cube} ($\mathrm{RH}=2$, 3-seed, $n=150$) & 60.0 $\pm$ 7.2\% & \textbf{73.3 $\pm$ 2.7\%} & \textbf{+13.3\,pp} & Task-clustered $p=0.00363$ (40W / 20L) \\
+\textsc{FourRoom Distractors} (\textsc{QM-Cost}, 3-seed) & 99.3 $\pm$ 0.7\% & \textbf{100.0 $\pm$ 0.0\%} & +0.7\,pp (ceiling) & Task-clustered $p=0.322$ (1W / 0L) \\
+\bottomrule
+\end{tabular}
+\caption{Complete 5-benchmark Flow Matching versus Deterministic MSE midpoint ablation. Push-T and TwoRoom compare unconfounded paired Seed-42 runs ($n=100$; both Push-T v1 and TwoRoom \texttt{v2\_audit} reload the v1 $\epsilon_{\mathrm{rev}}=0$ checkpoint, and TwoRoom pairs \texttt{ZoomJEPA\_v2\_Fresh} against \texttt{ZoomJEPA\_v2\_MSE} with \texttt{use\_persistent\_stack=False} on both arms, distinct from \Cref{tab:master}'s unified $\epsilon_{\mathrm{rev}}=0.05$ runs). Multimodal Flow adds +8.0 to +13.3\,pp on every non-ceiling task.}
+\label{tab:flow-mse}
+\end{table}
+
+\subsection{Replan-Frequency Parity}
+\label{sec:replan-parity}
+
+To verify that \method{} Adaptive ($\mathrm{RH}=1$, 80.0\%) on OGBench-Cube is not merely an artifact of replanning twice as frequently (6 replans/ep vs.\ 3 at $\mathrm{RH}=2$), we evaluate both Flat \textsc{LeWM} and 4-level \textsc{H-JEPA-4} at the exact same $\mathrm{RH}=1$ across all 3 seeds (\Cref{fig:causal}a). Flat \textsc{LeWM} moves slightly from 23.3 $\pm$ 2.4\% to 26.7 $\pm$ 1.8\% (+3.3\,pp, 454.7\,s). In contrast, 4-level \textsc{H-JEPA-4} drops by $-$22.7\,pp, falling from 54.0 $\pm$ 7.6\% ($\mathrm{RH}=2$) down to 31.3 $\pm$ 2.7\% (47/150, task-clustered $p = 4.74 \times 10^{-5}$, 454.1\,s). \method{} v2 Adaptive instead rises by +6.7\,pp to 80.0 $\pm$ 3.1\% (120/150, $p = 0.0488$), reducing mean steps from 15.4 to 10.5 in 228.1\,s and exceeding $\mathrm{RH}=1$-matched \textsc{H-JEPA-4} by +48.7\,pp (task-clustered $p = 2.14 \times 10^{-13}$, 3-seed $p = 0.000188$, 82 wins to 9 losses).
+
+Although \textsc{H-JEPA-4} evaluates only its bottom two levels at planning time on Cube \citep[$H=(2,2,1,1)$, skipping Levels 3 and 4;][]{zhang2026hjepa}, its coupled multi-level predictors assume fixed temporal strides; re-invoking that multi-stride schedule every single block disrupts cross-level alignment. \method{}'s persistent stack instead contracts its local horizon smoothly (mean $H_{\mathrm{eff}} = 1.35$ blocks) as the gripper nears contact.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig3_causal_mechanisms.pdf}
+    \caption{Causal mechanism proofs. \textbf{(a)} \textsc{OGBench-Cube} replan-frequency parity ($\mathrm{RH}=2$ vs.\ $\mathrm{RH}=1$ action blocks, 3 seeds, $n=150$ trials/bar): replanning every block drops 4-level \textsc{H-JEPA-4} by $-$22.7\,pp ($p = 4.74 \times 10^{-5}$) while lifting \method{} v2 to 80.0\% (+48.7\,pp at matched $\mathrm{RH}=1$); both \textsc{ShortHops} No-Veto (26.7\%) and True Exact-Veto (5.3\%) arms are shown at $\mathrm{RH}=2$. \textbf{(b)} Complete 5-benchmark Flow Matching versus deterministic MSE midpoint ablation (paired unconfounded Seed-42 $n=100$ on Push-T and TwoRoom; 3-seed $n=150$ on AntMaze, Cube, and FourRoom), yielding +8.0 to +13.3\,pp on every non-ceiling benchmark.}
+    \label{fig:causal}
+\end{figure}
+
+\subsection{Quasimetric Cost Regime Law}
+\label{sec:qmcost-law}
+
+Does replacing Euclidean local cost with $d_\theta^2$ help universally, or only when distractors corrupt latent L2? Running the complete $2 \times 2$ factorial on FourRoom Distractors alongside zero-retraining \textsc{QM-Cost} negative controls on Visual AntMaze and OGBench-Cube maps a sharp boundary (\Cref{tab:qmcost} and \Cref{fig:qmcost}).
+
+\begin{table}[t]
+\centering
+\resizebox{\textwidth}{!}{\begin{tabular}{lcccl}
+\toprule
+\textbf{Benchmark \& Visual Regime} & \textbf{\textsc{L2Cost}} & \textbf{\textsc{QM-Cost} (0-Retrain)} & \textbf{Delta} & \textbf{Significance} \\
+\midrule
+\textsc{FourRoom}: Flat ($H=23$, 1 distractor \texttt{d1}) & 38.7 $\pm$ 7.7\% (172.5\,st, 1,226\,s) & \textbf{98.0 $\pm$ 1.2\%} (173.0\,st, 780\,s) & \textbf{+59.3\,pp} & \texttt{T50} $p=1.04{\times}10^{-16}$, \texttt{S3} $p=0.0128$ (89W/0L) \\
+\textsc{FourRoom}: Zoom ($H=4$, 1 distractor \texttt{d1}) & 98.7 $\pm$ 0.7\% (133.5\,st, 374\,s) & \textbf{100.0 $\pm$ 0.0\%} (126.8\,st, 471\,s) & \textbf{+1.3\,pp} & \texttt{T50} $p=0.159$ ($-46.1$\,st, 1.66$\times$ faster vs.\ Flat+QM) \\
+\midrule
+\textsc{Visual AntMaze}: Zoom v2 (0 dist., 13.6\,cm) & \textbf{86.0 $\pm$ 4.2\%} & 78.7 $\pm$ 7.0\% & $-7.3$\,pp & \texttt{T50} $p=0.0701$ (14W/25L) \\
+\textsc{OGBench-Cube}: Zoom (RH2, 0 dist., 7.3\,mm) & \textbf{73.3 $\pm$ 2.7\%} & 50.0 $\pm$ 4.6\% & \textbf{$-$23.3\,pp} & \texttt{T50} $p=3.79{\times}10^{-5}$, \texttt{S3} $p=0.0485$ (18W/53L) \\
+\textsc{OGBench-Cube}: Zoom (RH1, 0 dist., 7.3\,mm) & \textbf{80.0 $\pm$ 3.1\%} & 59.3 $\pm$ 2.9\% & \textbf{$-$20.7\,pp} & \texttt{T50} $p=1.66{\times}10^{-6}$ (14W/45L) \\
+\bottomrule
+\end{tabular}}
+\caption{Complete 3-benchmark \textsc{QM-Cost} regime law and FourRoom Distractors $2 \times 2$ factorial (3 seeds, $n=150$ trials per cell; 3-seed mean steps). Every \textsc{QM-Cost} arm reuses frozen \method{} v2 weights with zero retraining.}
+\label{tab:qmcost}
+\end{table}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig4_qmcost_regime_law.pdf}
+    \caption{The \textsc{QM-Cost} regime law. \textbf{(a)} FourRoom Distractors $2 \times 2$ factorial (single teleporting distractor \texttt{d1}; $\{\text{Flat } H{=}23, \text{Zoom } H{=}4\} \times \{\text{L2Cost}, \text{QMCost}\}$, 3 seeds, $n=150$ trials/cell): swapping local cost alone lifts Flat by +59.3\,pp (38.7\% to 98.0\%), while composing with \method{} reaches 100.0\% (150/150) and trims 46.1 steps. \textbf{(b)} Cross-benchmark \textsc{QM-Cost} minus \textsc{L2Cost} difference showing positive gain under distractors versus $-$7.3 to $-$23.3\,pp degradation on distractor-free geometric control.}
+    \label{fig:qmcost}
+\end{figure}
+
+In distractor-dominated FourRoom, swapping only the local terminal cost inside flat 23-block \textsc{LeWM} raises success by +59.3\,pp (38.7\% to 98.0\%, 89 wins, 0 losses, $p = 1.04 \times 10^{-16}$), showing that distractor gradient noise causes most flat failures; composing \textsc{QM-Cost} with \method{} reaches 100.0\% (150/150) while running 1.66$\times$ faster and 46.1 steps shorter than Flat+\textsc{QM}. Conversely, on distractor-free OGBench-Cube, \textsc{QM-Cost} degrades performance by $-$23.3\,pp at $\mathrm{RH}=2$ ($p = 3.79 \times 10^{-5}$) and $-$20.7\,pp at $\mathrm{RH}=1$ ($p = 1.66 \times 10^{-6}$), and lowers Visual AntMaze by $-$7.3\,pp.
+
+The mechanism is direct. Because $d_\theta$ is trained on discrete 5-step action blocks, it discards all variance finer than a single 5-step block (sub-block variance). That invariance strips away both unpredictable distractors and fine millimeter grasp alignment. Practitioners should therefore always use $d_\theta$ for global subgoal planning, activate \textsc{QM-Cost} inside local MPC when unpredictable distractors corrupt raw L2, and retain Euclidean L2 inside local MPC when clean encoders preserve fine geometric precision.
+
+\section{Two Methodological Pitfalls}
+\label{sec:lessons}
+
+During development and our pre-publication forensic audit, we uncovered two subtle evaluation pitfalls, one inside our own planner and a two-layer failure inside our \textsc{ShortHops} baseline, that apply broadly across latent world-model planning (\Cref{fig:lessons}).
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig5_methodology_lessons.pdf}
+    \caption{Two methodological pitfalls uncovered during auditing. \textbf{(a)} Geodesic scale compression on \textsc{TwoRoom} ($h=75$, $n=100$): uncalibrated v1 displays inverted data scaling (33.0\% on 100\% data vs.\ 69.0\% on 25\% data) until zero-retraining offline random-pair calibration restores the exact same weights by +50.0\,pp to 83.0\% (82.0 $\pm$ 1.7\% across 3 unified seeds). \textbf{(b)} Three-way \textsc{ShortHops} veto audit across four non-saturated benchmarks (\textsc{Visual AntMaze}, \textsc{Push-T} $h=25$, \textsc{FourRoom Distractors}, and \textsc{OGBench-Cube}; \textsc{TwoRoom} and \textsc{Push-T} $h=50, 75$ appear in \Cref{tab:veto-audit}) comparing quarantined Proxy-L2 Veto, No-Veto, and True Exact Post-Solver Veto (3-seed SE bars where 3-seed): Proxy-L2 hid $-$36.7\,pp on AntMaze and $-$13.0\,pp on Push-T $h=25$, whereas True Exact Veto helps Push-T and FourRoom (98.7\%) yet drops AntMaze $-$8.0\,pp and collapses Cube $-$21.3\,pp to 5.3\% via 91.3\% false vetoes.}
+    \label{fig:lessons}
+\end{figure}
+
+\subsection{Geodesic Scale Compression}
+\label{sec:lesson-scale}
+
+In early TwoRoom ($h=75$) runs, uncalibrated \method{} v1 reached 69.0\% using 25\% of the data (500 episodes) but fell to 33.0\% using 100\% of the data (2,000 episodes), even though held-out quasimetric Spearman correlation rose from 0.939 to 0.956. Dense random-walk coverage introduced abundant doorway shortcuts that compressed the learned quasimetric random-pair mean $\bar{d}_{\theta,\mathrm{rand}}$ from 6.12 down to 4.28 blocks (compared with Euclidean $d_{\mathrm{rand}} = 19.54$).
+
+Against a hardcoded split threshold $h_{\max} = 5.5$, nearly every cross-room goal appeared closer than 5.5 blocks, preventing recursive bisection while saturated L2 ($\mathrm{sat}=0.879$) penalized shortened horizons ($H_{\mathrm{eff}}=3.8$). Applying offline random-pair scale calibration (\Cref{eq:self-cal}: $h_{\max} = 2.36$, $H_{\min}=5$) to the identical saved checkpoint with zero retraining raised success by +50.0\,pp (33.0\% to 83.0\%, 52 wins to 2 losses, McNemar $p = 1.65 \times 10^{-13}$; \Cref{fig:lessons}a).
+
+\subsection{Three-Way Veto Audit}
+\label{sec:lesson-veto}
+
+Our initial \textsc{ShortHops} implementation approximated the post-solver predicted-terminal-cost veto of \citet{oved2026shorthops} with a Euclidean distance proxy ($\|z_{\mathrm{cur}} - z_{\mathrm{goal}}\|_2 \le \|z_{\mathrm{cur}} - z_{\mathrm{wp}}\|_2$). An audit caught an unexplained $-$9.0\,pp dip at Push-T $h=25$ (70.0\% vs.\ Flat 79.0\%, whereas \citet{oved2026shorthops} observed no drop on \textsc{LeWM} Push-T, +1.0\,pp, and within 1\,pp on HamJEPA). When we replaced the proxy with the post-solver cost check (adapted from $c \le d_1^2$ for CEM to $\le W \cdot d_1^2$ for $W=2$ \texttt{GradientSolver}), a second zero-trust code audit caught a subtle dead-code bug: upstream \texttt{GradientSolver.solve()} returns only \texttt{\{"actions", "predictions"\}} and never \texttt{"costs"}, so our first exact-veto pass on AntMaze, Cube, and FourRoom silently ran No-Veto at roughly $2\times$ wall-clock cost (\texttt{veto\_rate = 0.0\%}), while Push-T's \texttt{CEMSolver} natively returned \texttt{"costs"}.
+
+Fixing the wrapper to compute exact \texttt{JEPA.criterion()} squared L2 terminal cost from \texttt{res\_direct["predictions"]["predicted\_embed\_0"]} and running all 9 fresh verification jobs yields a complete 3-way veto audit (\Cref{tab:veto-audit}, \Cref{fig:lessons}b). Two lessons follow. First, substituting a distance proxy for a solver-cost veto hid +36.7\,pp of graph performance on AntMaze, preventing a serious reporting error. Second, post-solver cost vetoes interact asymmetrically with gradient solvers: they help sampling-based \texttt{CEMSolver} (Push-T +10.0 to +12.0\,pp) and wall-constrained 2D \texttt{GradientSolver} (FourRoom +2.7\,pp to 98.7\%), yet fail under unconstrained 3D \texttt{AdamW} (Cube median predicted cost 13.48 $\ll$ 40.82 threshold; on Seed 43, 0/50 tasks succeed while 135/149 = 90.6\% of steps fire false direct vetoes, dropping Cube to 5.3\%). Reporting both arms and always comparing against \textsc{ShortHops}'s stronger valid arm keeps every claim grounded.
+
+\begin{table}[t]
+\centering
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}p{2.9cm}p{2.85cm}p{3.0cm}p{3.45cm}p{4.1cm}@{}}
+\toprule
+\textbf{Benchmark} & \textbf{Proxy-L2 Veto (Quarantined)} & \textbf{No-Veto Control (Graph-Only)} & \textbf{True Exact Post-Solver Veto} & \textbf{Mechanistic Takeaway} \\
+\midrule
+\textsc{Visual AntMaze} (3-seed) & 50.7 $\pm$ 3.5\% (19.6\% veto) & \textbf{87.3 $\pm$ 3.5\%} (s42 1-pass: 74.0\%, 883\,s) & 79.3 $\pm$ 3.7\% (37.5\% opp veto; 1,408\,s) & Proxy hid $-$36.7\,pp vs.\ No-Veto ($p=3.63{\times}10^{-10}$); True Veto drops $-$8.0\,pp ($p=0.0443$) \\
+\textsc{OGBench-Cube} (3-seed) & 29.3 $\pm$ 5.7\% (2.5\% veto) & \textbf{26.7 $\pm$ 3.5\%} & \textbf{5.3 $\pm$ 2.7\%} (91.3\% opp veto; med 13.5 $\ll$ 40.8) & Adversarial GD exploitation: unconstrained AdamW hallucinates low cost ($-$21.3\,pp, $p=4.17{\times}10^{-5}$) \\
+\textsc{FourRoom Distractors} (3-seed) & 94.0 $\pm$ 1.2\% (8.7\% veto) & 96.0 $\pm$ 2.0\% (140.9\,st) & \textbf{98.7 $\pm$ 1.3\%} (40.2\% opp veto; 119.7\,st, 400\,s) & 2D walls block GD exploitation (med 289.3 $>$ 162.9); True Veto helps +2.7\,pp and $-$21.2\,st \\
+\textsc{Push-T} ($h=25$, $n=100$) & 70.0\% (11.8\% veto) & 71.0\% & \textbf{83.0\%} (29.2\% veto, CEM) & True Veto helps +12.0\,pp vs.\ No-Veto (+13.0\,pp vs.\ Proxy) \\
+\textsc{Push-T} ($h=50$, $n=100$) & 67.0\% (11.0\% veto) & 68.0\% & \textbf{66.0\%} (24.9\% veto, CEM) & Roughly neutral ($-$2.0\,pp vs.\ No-Veto) \\
+\textsc{Push-T} ($h=75$, $n=100$) & 54.0\% (18.1\% veto) & 48.0\% & \textbf{58.0\%} (12.8\% veto, CEM) & True Veto helps +10.0\,pp vs.\ No-Veto (+4.0\,pp vs.\ Proxy) \\
+\textsc{TwoRoom} ($h=75$, $n=100$) & 76.0\% (0.0\% veto) & 76.0\% & \textbf{76.0\%} (0.0\% veto; $\mathrm{sat}=0.88$) & Veto disabled by saturation gate across all three arms \\
+\bottomrule
+\end{tabular}}
+\caption{Complete 3-way forensic audit of the \textsc{ShortHops} direct-veto mechanism across all five benchmarks and Push-T horizons. On AntMaze, Cube, and FourRoom, the 3-seed No-Veto column reflects earlier double-pass runs (zero vetoes because \texttt{GradientSolver.solve()} omits \texttt{"costs"}), alongside true single-pass AntMaze s42 wall time (883.0\,s, 74.0\%). All True Exact-Veto runs log verified \texttt{direct\_cost\_source = "predicted\_embed\_0"} (\texttt{GradientSolver}) or \texttt{"solver\_costs"} (\texttt{CEMSolver}).}
+\label{tab:veto-audit}
+\end{table}
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Latent world models and dynamics.}
+Unlike pixel-reconstruction world models such as DreamerV3 \citep{hafner2025dreamerv3} or reward-driven latent models such as TD-MPC2 \citep{hansen2024tdmpc2}, JEPAs \citep{lecun2022path,assran2023ijepa,assran2025vjepa2,balestriero2025lejepa} predict strictly in abstract embedding space. DINO-WM \citep[freezing DINOv2 features;][]{zhou2025dinowm}, PLDM \citep{sobal2025pldm}, and \textsc{LeWorldModel} \citep{maes2026lewm}, evaluated in \texttt{stable-worldmodel} \citep{maes2026swm}, established pixel-based visual MPC alongside counterfactual JEPA models \citep{balestriero2026counterfactual}. Concurrent works such as \textsc{Flow-JEPA} \citep[replacing the dynamics predictor with flow matching during pretraining, +19\,pp under noisy patches;][]{huo2026flowjepa} and \textsc{Drift-JEPA} \citep[post-training predictor weights on drifted rollouts;][]{yin2026driftjepa} improve the underlying dynamics model itself. \method{} is orthogonal to world-model pretraining and wraps any frozen single-level JEPA without changing backbone weights.
+
+\paragraph{Hierarchical, graph, and subgoal planning.}
+Graph-based planners include SoRB \citep{eysenbach2019sorb}, which runs Dijkstra over a Q-value replay graph; L3P \citep{zhang2021l3p}, which learns sparse parametric latent landmarks with soft-max Floyd-Warshall; and \textsc{ShortHops} \citep{oved2026shorthops}, which builds a hybrid directed successor and $k$-NN graph over offline 5-step block frames. Learned subgoal and trajectory methods include RIS \citep{chanesane2021ris}, Diffuser \citep{janner2022diffuser}, HIQL \citep{park2023hiql}, and OGBench baselines \citep{park2025ogbench}, while world-model hierarchies include \textsc{HWM} \citep{zhang2026hwm} and multi-level \textsc{H-JEPA} \citep{zhang2026hjepa}. Concurrently, \textsc{SAGE} \citep{cheng2026sage} pairs a 20.7M deterministic Transformer subgoal generator with a 13.6M action-supervised Gaussian Mixture Model (GMM) option prior (34.3M total, trained on 14,948 Push-T and 8,000 \textsc{LeWM}-Cube episodes; 72.7\% Push-T and 85.3\% \textsc{LeWM}-Cube at $H=100$, a tail-goal suite without AntMaze or FourRoom), and \textsc{FF-JEPA} \citep{masip2026ffjepa} predicts task-conditioned forward subgoals without goal images (its Table 6 Basement result showing diffusion frees stuck robots 77.5\% vs.\ 46.5\% for deterministic subgoals echoes our Flow vs.\ MSE ablation, even where deterministic subgoals edge diffusion on simpler Push-T and LIBERO-Goal tasks). \method{} is 2.8$\times$ smaller than \textsc{SAGE} (12.15M), requires zero action labels for add-on training, discards test-time graphs ($O(1)$ memory), and allocates bisection depth dynamically.
+
+\paragraph{Quasimetrics and generative flows.}
+Our distance module is inspired by IQE \citep{wang2022iqe} and QRL \citep{wang2023qrl}, replacing interval-union Lebesgue measures with grouped max-mean asymmetric ReLUs paired with expectile upper bounds \citep{kostrikov2022iql} and a subadditive reverse leak ($\epsilon_{\mathrm{rev}}=0.05$) that keeps gradients active during training and \textsc{QM-Cost} MPC. Our midpoint proposer uses Conditional Flow Matching \citep{lipman2023cfm}, AdaLN conditioning \citep{peebles2023dit}, and logit-normal time sampling \citep{esser2024sd3}, echoing Implicit Behavioral Cloning \citep{florence2021ibc} and Diffusion Policy \citep{chi2023diffusionpolicy} in avoiding mode averaging for contact-rich control, applied here in compact latent space ($\sim$14--16\,ms per split).
+
+\paragraph{Concurrent cost shaping and amortized planning.}
+\Cref{tab:landscape} situates \method{} alongside concurrent late-2026 methods on the three official \textsc{H-JEPA} suites using authors' published numbers and exact dispersion metrics (SE vs.\ SD) as literature context. On frozen single-level \textsc{LeWM}, \textsc{T2G} \citep{yu2026t2g} trains a 0.18M margin-ranking temporal cost without subgoals and \textsc{EKR} \citep{zhao2026ekr} adds training-free episodic kernel repulsion ($\sim$25\,ms/replan; lifting \textsc{H-JEPA} to 73.3\% AntMaze, 64.0\% Cube, 97.3\% FourRoom). Comparing with our tables shows that flat $H=23$ cost shaping hits rollout drift on AntMaze (58.7\% \textsc{T2G} vs.\ 86.0\% \method{}), both our \textsc{QM-Cost} alone (Flat+QM 98.0\%, \Cref{tab:qmcost}) and flow bisection alone (Zoom+L2 98.7\%) surpass \textsc{T2G} (78.7\% terminal-window / 81.3\% dense) and \textsc{EKR} (62.7\%) on FourRoom, and on Cube \textsc{T2G} helps over far-goal flat L2 (32.0\% to 63.3\%, shortening $H=4 \to 2$, while dense \textsc{T2G} drops to 4.0\%) whereas short-subgoal L2 (73.3\% $\mathrm{RH}=2$ / 80.0\% $\mathrm{RH}=1$) wins once bisection enters the millimeter-accurate local regime (\Cref{sec:qmcost-law}). For amortized control, \textsc{WARP-JEPA} \citep{li2026warp} trains action-supervised proposers over 30 frozen pretrained multi-level \textsc{H-JEPA} (L2--L4) checkpoints in 1.2--7.3\,s/ep (9.6--18.8$\times$ faster than online GD on long-horizon tasks; 2.9--3.0$\times$ on Cube); \method{} matches or approaches \textsc{WARP-JEPA}'s strongest multi-level checkpoints (100.0\% vs.\ 100.0\% FourRoom, 73.3\% $\mathrm{RH}=2$ / 80.0\% $\mathrm{RH}=1$ vs.\ 80.7\% Cube L2, and 86.0\% vs.\ 88.7\% AntMaze L4 while exceeding \textsc{WARP-JEPA} L2/L3 at 78.7--80.7\%) on frozen single-level \textsc{LeWM} with action-free add-on training. In parallel, \textsc{INTACT} \citep[95.6 $\pm$ 0.6\% SD at 3.9--4.8\,ms; Table XXIII audits short-horizon \textsc{LeWM} Cube as starting 38.4\% solved;][]{sun2026intact} and \textsc{Fast-JEPA} \citep[96.5 $\pm$ 0.7\% SD at 10.9\,ms;][]{zhang2026fastjepa} advance short-horizon (\texttt{goal\_offset=25}) latency via end-to-end retraining.
+
+\begin{table}[t]
+\centering
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}p{3.0cm}p{2.35cm}p{1.2cm}p{2.35cm}p{2.35cm}p{2.35cm}p{3.25cm}@{}}
+\toprule
+\textbf{Method (Source / Regime)} & \textbf{Backbone Req.} & \textbf{Graph} & \textbf{Visual AntMaze} & \textbf{OGBench-Cube} & \textbf{FourRoom Dist.} & \textbf{Eval Speed / Notes} \\
+\midrule
+\textbf{Flat \textsc{LeWM}} (our 3-seed repro) & Frozen 1-Lvl & $O(1)$ & 16.7 $\pm$ 1.8\% (SE) & 23.3 $\pm$ 2.4\% (SE) & 38.7 $\pm$ 7.7\% (SE) & Unamortized GD (6.0--52.2\,s/ep; bs=1 Cube, bs=5 rest) \\
+\textbf{\textsc{EKR} on \textsc{LeWM}} \citep[pub.;][]{zhao2026ekr} & Frozen 1-Lvl (0-train) & $O(1)$ & 30.0 $\pm$ 9.2\% (SD) & 39.3 $\pm$ 7.6\% (SD) & 62.7 $\pm$ 5.8\% (SD) & Training-free ($\sim$25\,ms/replan) \\
+\textbf{\textsc{T2G} on \textsc{LeWM}} \citep[pub.;][]{yu2026t2g} & Frozen 1-Lvl (0.18M) & $O(1)$ & 58.7 $\pm$ 2.4\% (SE) & 63.3 $\pm$ 0.7\% (SE) & 78.7--81.3 $\pm$ 2.9\% (SE) & Flat cost only (Cube $H=4 \to 2$) \\
+\textbf{\textsc{ShortHops}} (best arm, our audit) & Frozen 1-Lvl (0-train) & $O(N)$ (304--500k) & \textbf{87.3 $\pm$ 3.5\%} (No-Veto, SE) \newline 79.3 $\pm$ 3.7\% (True, SE) & 26.7 $\pm$ 3.5\% (No-Veto, SE) \newline 5.3 $\pm$ 2.7\% (True, SE) & \textbf{98.7 $\pm$ 1.3\%} (True Veto, SE) & 1-pass No-Veto AntMaze 17.7\,s/ep (s42, bs=10) \\
+\textbf{\textsc{H-JEPA}} \citep[pub.;][]{zhang2026hjepa} & Retrained 3--4 Lvl & $O(1)$ & 73.3 $\pm$ 3.5\% (SE, L3) & 62.7 $\pm$ 2.4\% (SE, L4) & 96.0 $\pm$ 1.1\% (SE, L3) & Multi-level pretrain (\textsc{HWM-3}: 99.3\%) \\
+\textbf{\textsc{WARP-JEPA}} \citep[pub.;][]{li2026warp} & Frozen Multi-Lvl \textsc{H-JEPA} & $O(1)$ & 80.7 $\pm$ 2.7\% (L3) \newline \textbf{88.7 $\pm$ 0.7\%} (L4, SE) & \textbf{80.7 $\pm$ 2.9\%} (L2, SE) & \textbf{100.0 $\pm$ 0.0\%} (L2/L3, SE) & Amortized (1.2--7.3\,s/ep, bs=1); action-sup. \\
+\midrule
+\textbf{\method{} (Ours)} (3-seed) & \textbf{Frozen 1-Lvl} (12.2--12.7M) & $\mathbf{O(1)}$ & \textbf{86.0 $\pm$ 4.2\%} (v2, SE) \newline \textbf{84.7 $\pm$ 1.8\%} (v3, SE) & \textbf{73.3 $\pm$ 2.7\%} (RH2, SE) \newline \textbf{80.0 $\pm$ 3.1\%} (RH1, SE) & \textbf{100.0 $\pm$ 0.0\%} (QM, SE) \newline \textbf{98.7 $\pm$ 0.7\%} (L2, SE) & Action-free add-on; unamortized GD (4.2--26.0\,s/ep; bs=1 Cube, bs=5 rest) \\
+\bottomrule
+\end{tabular}}
+\caption{Late-2026 landscape comparison on the three official 3-to-4-level \textsc{H-JEPA} and frozen \textsc{LeWM} suites. External published rows (\textsc{EKR}, \textsc{T2G}, \textsc{H-JEPA}, \textsc{WARP-JEPA}) report authors' published numbers under their own protocols and dispersion metrics (SE vs.\ SD labeled explicitly) as literature context rather than locally re-run paired tests. Concurrent short-horizon retrained systems (\textsc{INTACT}, \textsc{Fast-JEPA}, \textsc{Flow-JEPA}, \textsc{Drift-JEPA}) and different-suite subgoal planners (\textsc{SAGE}, \textsc{FF-JEPA}) are discussed in \Cref{sec:related}.}
+\label{tab:landscape}
+\end{table}
+
+\section{Limitations}
+\label{sec:limitations}
+
+\paragraph{Offline add-on training and static-maze trade-offs.}
+Although roughly two orders of magnitude cheaper than retraining multi-level \textsc{H-JEPA} from pixels (2.2--3.8\,min on one GPU for pure neural v2; 6.3\,min for optional offline-stitched v3), \method{} requires offline latent training whereas \textsc{ShortHops} is training-free once embeddings are cached. On static fixed-topology mazes with dense coverage (Visual AntMaze), where \method{} statistically ties \textsc{ShortHops}'s No-Veto arm (86.0\% vs.\ 87.3\%) and single-pass No-Veto finishes faster (883\,s vs.\ 1,051--1,302\,s), a replay graph remains practical whenever 500k-node memory is acceptable.
+
+\paragraph{Planning latency and amortization synergy.}
+Midpoint bisection adds only $\sim$14--16\,ms per split, yet retaining \textsc{LeWM}'s unamortized online \texttt{GradientSolver} or \texttt{CEMSolver} as the local short-hop controller puts full-episode wall time at 4.2--26.0\,s/ep on the three gradient-solver suites (\texttt{bs=1} on Cube; \texttt{bs=5} batched throughput on AntMaze and FourRoom) and 2.3--2.5\,s/ep under \texttt{CEMSolver} on Push-T and TwoRoom. This beats Flat \textsc{LeWM} and multi-level \textsc{H-JEPA}, but remains roughly 3--4$\times$ slower than \texttt{bs=1} amortized proposers such as \textsc{WARP-JEPA} (1.2--7.3\,s/ep) and far slower than end-to-end short-horizon direct actors such as \textsc{INTACT} and \textsc{Fast-JEPA} (4--11\,ms). Replacing the inner short-hop solver with an amortized action proposer is a direct path toward real-time 50--100\,Hz long-horizon control.
+
+\paragraph{Data sparsity, goal modality, and ablation capacity.}
+Under 25\% offline coverage (500 Push-T episodes), uncalibrated v1 tied \textsc{ShortHops} (47.0\% vs.\ 48.0\%, where sparse data inflated $\bar{d}_{\theta,\mathrm{rand}} = 127.8$ and induced over-splitting at mean depth 1.63) and trailed on TwoRoom (69.0\% vs.\ 76.0\%); upper depth regularization for 10--25\% data regimes remains open. In addition, all five suites specify goals via target images $z_{\mathrm{goal}}$ and assume offline trajectory coverage over navigable regions, leaving language-conditioned goals, multi-object sequential assembly, and online exploration for future study. Finally, our \texttt{DeterministicMSEMidpoint} ablation matched width and depth (4.60M--4.99M parameters) rather than total parameter count with AdaLN conditioning (8.63M--9.13M); parameter-matched widening will cleanly separate multimodality from capacity.
+
+\section{Conclusion and Discussion}
+\label{sec:conclusion}
+
+Our results challenge the view that long-horizon failure in single-level visual JEPAs requires rebuilding deeper multi-level pixel encoders from scratch \citep{zhang2026hjepa} or retaining half-million-node search graphs at test time \citep{oved2026shorthops}. Frozen single-level \textsc{LeWorldModel} encoders already preserve millimeter-to-decimeter physical geometry. Pairing a frozen backbone with an exact-triangle-inequality quasimetric, multimodal conditional flow bisection, self-calibrated stack control, and selective \textsc{QM-Cost} unlocks long-horizon planning across locomotion, 3D manipulation, and distractor-heavy navigation at $O(1)$ graph memory.
+
+More broadly, these findings point toward a modular separation of concerns for visual world models. First, visual representation learning and temporal planning hierarchy need not be coupled during pretraining: keeping a single high-precision latent space avoids the coarse-level localization loss we observed on AntMaze Level 3 (88.0\% dropping to 32.0\%), while allowing lightweight action-free planning modules to be trained in minutes on cached embeddings. Second, the contrast between static AntMaze and combinatorial OGBench-Cube clarifies when nonparametric replay graphs suffice (low-dimensional, densely covered static topologies) versus when generative subgoal synthesis becomes essential (continuous multi-object pose combinations that rarely repeat verbatim in offline logs).
+
+Looking ahead, two research directions follow directly from this work. First, composing \method{}'s action-free coarse-to-fine bisection stack with amortized local short-hop controllers in the spirit of \textsc{WARP-JEPA} \citep{li2026warp}, \textsc{INTACT} \citep{sun2026intact}, or \textsc{Fast-JEPA} \citep{zhang2026fastjepa} could combine single-level frozen modularity with sub-20\,ms real-time actuation. Second, generalizing our \textsc{QM-Cost} regime law into an automatic online selector that weights quasimetric invariance against Euclidean precision based on estimated distractor entropy would eliminate manual cost selection across mixed real-world environments.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\clearpage
+\section*{\Large Appendix}
+\appendix
+
+\section{Architecture and Hyperparameters}
+\label{app:arch}
+
+All trainable module sizes are computed directly from \texttt{src/zoom\_jepa/models.py} and summarized in \Cref{tab:params}. Compared with end-to-end multi-level \textsc{H-JEPA} checkpoints, which add +90.0\,MB on AntMaze (49.6 to 139.5\,MB), +143.7\,MB on Cube (45.3 to 189.0\,MB), and +28.1\,MB on FourRoom (59.1 to 87.1\,MB) trained from pixels, \method{} adds a uniform 48.6--51.0\,MB trained purely on cached embeddings.
+
+\begin{table}[h]
+\centering
+\resizebox{\textwidth}{!}{\begin{tabular}{clcccc}
+\toprule
+$D$ & \textbf{Benchmarks} & \textbf{Quasimetric ($d_\theta$)} & \textbf{Midpoint Flow ($p_\psi$)} & \textbf{Total \method{} (fp32)} & \textbf{MSE Head (Total w/ QM)} \\
+\midrule
+192 & Push-T, TwoRoom, Cube, FourRoom & 3,515,969 (3.52M) & 8,634,560 (8.63M) & \textbf{12,150,529 (12.15M, 48.6\,MB)} & 4.60M (8.12M) \\
+384 & Visual AntMaze & 3,614,273 (3.61M) & 9,126,272 (9.13M) & \textbf{12,740,545 (12.74M, 51.0\,MB)} & 4.99M (8.61M) \\
+\bottomrule
+\end{tabular}}
+\caption{Exact trainable parameter counts across both evaluated latent dimensions ($D=192$ and $D=384$), computed directly from \texttt{src/zoom\_jepa/models.py}.}
+\label{tab:params}
+\end{table}
+
+\paragraph{Training configuration.}
+\texttt{QuasimetricStepDistance} uses \texttt{hidden\_dim=512}, \texttt{n\_blocks=3}, $K_q=64$, $G_q=8$, $\epsilon_{\mathrm{rev}}=0.05$, $\beta_{\mathrm{push}}=0.25$, and AdamW ($\text{lr}=10^{-3}$, weight decay $10^{-4}$, cosine schedule to $5\times 10^{-5}$, gradient clip 2.0, batch size 1024, 6k--10k steps). The multi-step term samples $\Delta = \max(1, \lfloor u \cdot \Delta_{\max} \rfloor) \in [1, \Delta_{\max}-1]$. On 2D Push-T and TwoRoom (\texttt{models.py}), $\mathcal{L}_{\mathrm{push}}$ mixes 50/50 cross-episode and reversed pairs scaled by $1/4$ with \texttt{raw\_scale=0.0}; on 3D and distractor suites (\texttt{stitching.py}), $\mathcal{L}_{\mathrm{push}}$ is unattenuated (1/3 cross-episode and 2/3 reversed in v2; 1/3 each with stitched pairs in v3), initializes \texttt{raw\_scale=3.0}, fits the normalizer on up to 65,536 points, and v3 adds $+1.0\,\mathcal{L}_{\mathrm{stitch}}$ on $d_\theta$.
+
+\texttt{ConditionalMidpointFlow} uses \texttt{hidden\_dim=512}, 4 AdaLN residual blocks (gate bias initialized to 0.5), logit-normal $\tau$, 3\% $z_b$ jitter on 25\% of samples per batch, $\pm$15\% $\hat{d}$ jitter on all samples during the first 90\% of steps, and AdamW ($\text{lr}=10^{-3}$, batch size 1024, 8k--12k steps). Mean combined neural training times on one A100-40GB GPU are 133.2\,s (Push-T), 135.7\,s (TwoRoom), 173.8\,s (FourRoom), 182.2\,s (Cube), 226.8\,s (AntMaze v2, 2-seed mean over s43/s44 as s42 loaded cache), and 293.1\,s (AntMaze v3, 2-seed mean, plus 75.5--95.1\,s, mean 83.8\,s, for offline $k$-NN graph and 300k triplet synthesis).
+
+\paragraph{Inference and local solver settings.}
+Test-time midpoint sampling uses $K=8$, 7 Heun steps plus 1 Euler step, $\lambda_{\mathrm{bal}}=0.35$, $\lambda_{\mathrm{shrink}}=1.0$, $h_{\max} = \min(h_{\max,0}, 0.55\,\bar{d}_{\theta,\mathrm{rand}})$ with $h_{\max,0} = 5.5$ (Push-T and TwoRoom), 4.8 (AntMaze and FourRoom), and 2.4 (Cube), and \texttt{max\_depth} of 4 (Cube), 5 (Push-T, TwoRoom, FourRoom), and 6 (AntMaze). Push-T and TwoRoom use \texttt{CEMSolver} ($H=5$, 300 samples, 30 iterations, \texttt{init\_action=None}), while the three \textsc{H-JEPA} suites use \texttt{GradientSolver} (90 steps, \texttt{cost\_last\_n=2}).
+
+Specifically, Visual AntMaze uses 100 samples with $H=23$, $\text{lr}=0.3$, \texttt{bs=5} for Flat, \texttt{ant\_l3.yaml} (\texttt{bs=5} repro, \texttt{bs=1} verbatim s42) for \textsc{H-JEPA-3}, and $H=4$, $\text{lr}=0.06$ for \method{} (\texttt{bs=5} v2/v3; \texttt{bs=10} MSE/QM-Cost) and \textsc{ShortHops} (\texttt{bs=10}). OGBench-Cube (\texttt{bs=1} across all arms) uses $H=4$, 800 samples, $\text{lr}=0.05$ for Flat (\texttt{cube\_flat.yaml}), \texttt{cube\_l4.yaml} (L1 $H=2$, 200 samples, $\text{lr}=0.1$, \texttt{action\_cost\_weight=0.2}, $H=(2,2,1,1)$) for \textsc{H-JEPA-4}, and $H=2$, 400 samples, $\text{lr}=0.1$, \texttt{action\_cost\_weight=0.0} for \method{} and \textsc{ShortHops}. FourRoom Distractors uses $H=23$, 200 samples, $\text{lr}=0.1$ for Flat (\texttt{bs=5} on s42 [1,812\,s], \texttt{bs=10} on s43/s44 [879--986\,s] and Flat+QM), \texttt{fourroom\_l3.yaml} (\texttt{bs=5}) for \textsc{H-JEPA-3}/\textsc{HWM-3}, and $H=4$, 100 samples, $\text{lr}=0.1$ for \method{} (\texttt{bs=5} across L2, QM, and QM-MSE) and \textsc{ShortHops} (\texttt{bs=10}). Raising \texttt{gd\_batch\_size} from 5 to 10 increases GPU throughput (e.g., AntMaze MSE 872\,s and QM-Cost 823\,s vs.\ v2 1,302\,s) and alters \texttt{GradientSolver}'s batch-averaged early-stopping check.
+
+\section{Failure-Case Analysis}
+\label{app:failures}
+
+To inspect why \method{} still misses a fraction of evaluation trials, we analyze per-task outcome consistency and planner telemetry directly across raw 3-seed evaluation logs (\Cref{tab:failures}). Grouping each evaluation task by how many of the three seeds solve it (3/3 consistent pass, 1--2/3 stochastic mixed, or 0/3 consistent failure) separates systematic geometric blind spots from per-seed execution variance.
+
+\begin{table}[h]
+\centering
+\resizebox{\textwidth}{!}{\begin{tabular}{lcccccl}
+\toprule
+\textbf{Benchmark (\method{} Arm)} & \textbf{Failures} & \textbf{3/3 Pass} & \textbf{1--2/3 Mixed} & \textbf{0/3 Fail} & \textbf{Mean Depth} & \textbf{Primary Empirical Failure Mode} \\
+\midrule
+\textsc{Visual AntMaze} (v2) & 21/150 (14.0\%) & 32/50 & 18/50 & \textbf{0/50} & 1.12 & Per-seed local tracking variance (only 4/150 joint fails with ShortHops) \\
+\textsc{OGBench-Cube} ($\mathrm{RH}=2$) & 40/150 (26.7\%) & 21/50 & 27/50 & 2/50 & 0.52 & Open-loop 10-step contact drift (Tasks \#8, \#17 fail 0/3; solved at $\mathrm{RH}=1$) \\
+\textsc{OGBench-Cube} ($\mathrm{RH}=1$) & 30/150 (20.0\%) & 26/50 & 24/50 & \textbf{0/50} & 0.41 & Per-seed fine grasp alignment ($H_{\mathrm{eff}}=1.35$; QM-Cost adds 45 regressions) \\
+\textsc{Push-T} ($h=75$, Unified) & 98/300 (32.7\%) & 40/100 & 48/100 & 12/100 & 1.00 & Non-prehensile contact flips (ShortHops fails 7/12, Flat fails 9/12) \\
+\textsc{TwoRoom} ($h=75$, Unified) & 54/300 (18.0\%) & 69/100 & 24/100 & 7/100 & 1.20 & Tight doorway bottlenecks under $\mathrm{sat}=0.88$ (ShortHops fails 4/7, Flat 7/7) \\
+\textsc{FourRoom Dist.} (QM-Cost) & \textbf{0/150 (0.0\%)} & 50/50 & 0/50 & \textbf{0/50} & 0.88 & Zero failures across all 3 seeds (L2Cost had 2/150 distractor misses) \\
+\bottomrule
+\end{tabular}}
+\caption{Empirical per-task failure consistency across all five benchmarks derived directly from raw 3-seed \texttt{summary.json} logs. Tasks are grouped into consistent passes (3/3 seeds), stochastic mixed outcomes (1--2/3 seeds), and consistent failures (0/3 seeds). Zero AntMaze and zero Adaptive Cube tasks fail across all three seeds, showing that remaining 3D misses stem primarily from stochastic local control rather than unsolvable topologies.}
+\label{tab:failures}
+\end{table}
+
+On \textsc{Visual AntMaze}, all 21 failures out of 150 trials (14.0\%) occur on mixed tasks (15 tasks pass 2/3 seeds; 3 tasks, \#11, \#13, and \#39, pass 1/3), with zero tasks failing across all three seeds. Cross-method overlap is minimal: \method{} v2 and v3 fail jointly on only 5/150 trials (16 vs.\ 18 separate misses), and v2 and No-Veto \textsc{ShortHops} fail jointly on only 4/150 trials. Thus, remaining AntMaze failures reflect per-seed stochastic contact or corner-clipping variance in the frozen local gradient solver rather than disconnected maze topology.
+
+On \textsc{OGBench-Cube}, strict $\mathrm{RH}=2$ exhibits 40/150 failures (26.7\%) including two 0/3 tasks (\#8 and \#17, on which Flat solves 0/6 and both \textsc{H-JEPA-4} and No-Veto \textsc{ShortHops} solve only 1/6). Switching to Adaptive $\mathrm{RH}=1$ solves both consistent-failure tasks (0/50 always-fail tasks) and flips 19 $\mathrm{RH}=2$ misses to successes against 9 regressions, showing that roughly one-quarter of $\mathrm{RH}=2$ misses come from open-loop 10-step drift during gripper-cube contact while the remaining 20.0\% reflect fine grasp-alignment variance. Under \textsc{QM-Cost} on Cube, block-quantized loss of sub-5-step spatial resolution induces 53 new failures on trials solved by \textsc{L2Cost} at $\mathrm{RH}=2$ (recovering only 18) and 45 new failures at $\mathrm{RH}=1$ (recovering 14), confirming our mechanistic regime law.
+
+On 2D \textsc{Push-T} ($h=75$, 98/300 failures = 32.7\%), 12/100 episodes fail across all three seeds (\#3, \#11, \#30, \#39, \#52, \#57, \#59, \#62, \#68, \#69, \#74, and \#89). Of those 12 episodes, True Exact-Veto \textsc{ShortHops} also fails 7 and Flat fails 9, while extra choke-point zoom fires on 10.9\% of CEM solves (mean $H_{\mathrm{eff}} = 3.18$), localizing residual misses to tight non-prehensile T-block rotations where the frozen CEM predictor drifts. Similarly, on \textsc{TwoRoom} ($h=75$, 54/300 failures = 18.0\%), 7/100 episodes fail 0/3 seeds (\#9, \#11, \#66, \#68, \#77, \#94, and \#96), of which \textsc{ShortHops} fails 4 and Flat fails all 7, reflecting narrow doorway alignments under extreme latent saturation ($\mathrm{sat} = 0.879$). On \textsc{FourRoom Distractors}, \textsc{L2Cost} incurs only 2/150 failures (one on s43, one on s44), both eliminated under \textsc{QM-Cost}.
+
+\section{Complete Per-Seed Scoreboard}
+\label{app:perseed}
+
+\Cref{tab:perseed} lists every per-seed evaluation result (seeds 42, 43, and 44), pooled counts, mean steps to success, and A100-40GB wall-clock times across all five benchmarks, including all verbatim upstream single-seed audits and ablation arms. All success rates and standard errors are reported uniformly to 1 decimal place.
+
+\begin{table}[h]
+\centering
+\resizebox{\textwidth}{!}{\begin{tabular}{llccccccc}
+\toprule
+\textbf{Benchmark} & \textbf{Arm} & \textbf{S42} & \textbf{S43} & \textbf{S44} & \textbf{Mean $\pm$ SE} & \textbf{Pooled} & \textbf{Steps} & \textbf{Wall (s)} \\
+\midrule
+Push-T ($h=75$) & \method{} v2 (Unified) & 71.0\% & 66.0\% & 65.0\% & \textbf{67.3 $\pm$ 1.9\%} & 202/300 & n/a & 251.6 \\
+TwoRoom ($h=75$) & \method{} v2 (Unified) & 82.0\% & 79.0\% & 85.0\% & \textbf{82.0 $\pm$ 1.7\%} & 246/300 & n/a & 232.3 \\
+\midrule
+Visual AntMaze & Flat \texttt{ant\_lewm} ($H=23$, bs=5) & 14.0\% & 16.0\% & 20.0\% & 16.7 $\pm$ 1.8\% & 25/150 & 216.7 & 2,612.4 \\
+Visual AntMaze & \textsc{H-JEPA-3} (Repro, bs=5) & 56.0\% & 72.0\% & 74.0\% & 67.3 $\pm$ 5.7\% & 101/150 & 268.4 & 1,230.4 \\
+Visual AntMaze & \textsc{H-JEPA-3} (Verbatim bs=1) & 60.0\% & n/a & n/a & 60.0\% (s42) & 30/50 & 267.6 & 6,807.3 \\
+Visual AntMaze & \textsc{ShortHops} (True Exact Veto, bs=10) & 72.0\% & 84.0\% & 82.0\% & 79.3 $\pm$ 3.7\% & 119/150 & 216.6 & 1,407.6 \\
+Visual AntMaze & \textsc{ShortHops} (No-Veto, 2-pass, bs=10) & 82.0\% & 86.0\% & 94.0\% & \textbf{87.3 $\pm$ 3.5\%} & 131/150 & 231.2 & 1,499.7 \\
+Visual AntMaze & \textsc{ShortHops} (No-Veto, 1-pass, bs=10) & 74.0\% & n/a & n/a & 74.0\% (s42) & 37/50 & 212.7 & \textbf{883.0} \\
+Visual AntMaze & \method{} v2 (NoStitch, bs=5) & 78.0\% & 88.0\% & 92.0\% & \textbf{86.0 $\pm$ 4.2\%} & 129/150 & \textbf{201.9} & 1,301.5 \\
+Visual AntMaze & \method{} v3 (Offl.\ Stitched, bs=5) & 88.0\% & 84.0\% & 82.0\% & \textbf{84.7 $\pm$ 1.8\%} & 127/150 & 228.5 & 1,050.7 \\
+Visual AntMaze & \method{} v2 (MSE Abl., bs=10) & 72.0\% & 72.0\% & 82.0\% & 75.3 $\pm$ 3.3\% & 113/150 & 214.4 & 871.7 \\
+Visual AntMaze & \method{} v2 (\textsc{QM-Cost}, bs=10) & 80.0\% & 66.0\% & 90.0\% & 78.7 $\pm$ 7.0\% & 118/150 & 212.4 & 822.9 \\
+\midrule
+OGBench-Cube & Flat \texttt{cube\_lewm} ($\mathrm{RH}=2$) & 20.0\% & 28.0\% & 22.0\% & 23.3 $\pm$ 2.4\% & 35/150 & 15.0 & 301.0 \\
+OGBench-Cube & Flat \texttt{cube\_lewm} ($\mathrm{RH}=1$) & 26.0\% & 30.0\% & 24.0\% & 26.7 $\pm$ 1.8\% & 40/150 & 12.8 & 454.7 \\
+OGBench-Cube & \textsc{ShortHops} (True Exact Veto, RH2) & 8.0\% & 0.0\% & 8.0\% & 5.3 $\pm$ 2.7\% & 8/150 & 6.1 (2s) & 385.4 \\
+OGBench-Cube & \textsc{ShortHops} (No-Veto, 2-pass, RH2) & 28.0\% & 32.0\% & 20.0\% & 26.7 $\pm$ 3.5\% & 40/150 & 19.2 & 415.6 \\
+OGBench-Cube & \textsc{H-JEPA-3} (Repro, RH2) & 52.0\% & 58.0\% & 50.0\% & 53.3 $\pm$ 2.4\% & 80/150 & 14.7 & 232.8 \\
+OGBench-Cube & \textsc{H-JEPA-4} (Repro, RH2) & 56.0\% & 66.0\% & 40.0\% & 54.0 $\pm$ 7.6\% & 81/150 & 14.1 & 263.4 \\
+OGBench-Cube & \textsc{H-JEPA-4} (Verbatim chunk=1) & 48.0\% & n/a & n/a & 48.0\% (s42) & 24/50 & 14.2 & 282.2 \\
+OGBench-Cube & \textsc{H-JEPA-4} (Repro, RH1) & 34.0\% & 26.0\% & 34.0\% & 31.3 $\pm$ 2.7\% & 47/150 & 18.7 & 454.1 \\
+OGBench-Cube & \method{} v2 (H2/RH2) & 76.0\% & 76.0\% & 68.0\% & \textbf{73.3 $\pm$ 2.7\%} & 110/150 & 15.4 & \textbf{210.3} \\
+OGBench-Cube & \method{} v2 (Adaptive RH1) & 84.0\% & 74.0\% & 82.0\% & \textbf{80.0 $\pm$ 3.1\%} & 120/150 & \textbf{10.5} & 228.1 \\
+OGBench-Cube & \method{} v2 (MSE, RH2) & 64.0\% & 70.0\% & 46.0\% & 60.0 $\pm$ 7.2\% & 90/150 & 16.1 & 208.6 \\
+OGBench-Cube & \method{} v2 (\textsc{QM-Cost} RH2) & 42.0\% & 58.0\% & 50.0\% & 50.0 $\pm$ 4.6\% & 75/150 & 15.4 & 255.3 \\
+OGBench-Cube & \method{} v2 (\textsc{QM-Cost} RH1) & 54.0\% & 64.0\% & 60.0\% & 59.3 $\pm$ 2.9\% & 89/150 & 11.7 & 424.0 \\
+\midrule
+FourRoom Dist. & Flat \texttt{fourroom\_lewm} (L2, bs=5/10) & 32.0\% & 54.0\% & 30.0\% & 38.7 $\pm$ 7.7\% & 58/150 & 172.5 & 1,225.6 \\
+FourRoom Dist. & Flat \texttt{fourroom\_lewm} (\textsc{QM-Cost}, bs=10) & 96.0\% & 100.0\% & 98.0\% & \textbf{98.0 $\pm$ 1.2\%} & 147/150 & 173.0 & 779.5 \\
+FourRoom Dist. & \textsc{ShortHops} (True Exact Veto, bs=10) & 96.0\% & 100.0\% & 100.0\% & \textbf{98.7 $\pm$ 1.3\%} & 148/150 & \textbf{119.7} & 399.6 \\
+FourRoom Dist. & \textsc{ShortHops} (No-Veto, 2-pass, bs=10) & 98.0\% & 98.0\% & 92.0\% & 96.0 $\pm$ 2.0\% & 144/150 & 140.9 & 563.8 \\
+FourRoom Dist. & \textsc{H-JEPA-3} (Repro, bs=5) & 98.0\% & 98.0\% & 90.0\% & 95.3 $\pm$ 2.7\% & 143/150 & 173.3 & 571.5 \\
+FourRoom Dist. & \textsc{HWM-3} (Repro, bs=5) & 94.0\% & 100.0\% & 98.0\% & 97.3 $\pm$ 1.8\% & 146/150 & 167.1 & 706.0 \\
+FourRoom Dist. & \method{} v2 (L2Cost, bs=5) & 100.0\% & 98.0\% & 98.0\% & \textbf{98.7 $\pm$ 0.7\%} & 148/150 & 133.5 & \textbf{373.7} \\
+FourRoom Dist. & \method{} v2 (\textsc{QM-Cost}, bs=5) & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{100.0 $\pm$ 0.0\%} & \textbf{150/150} & 126.8 & 470.6 \\
+FourRoom Dist. & \method{} v2 (\textsc{QM-Cost} MSE, bs=5) & 100.0\% & 98.0\% & 100.0\% & 99.3 $\pm$ 0.7\% & 149/150 & 131.3 & 534.2 \\
+\bottomrule
+\end{tabular}}
+\caption{Complete per-seed scoreboard across all five benchmarks (seeds 42, 43, and 44; accuracy rounded uniformly to 1 decimal place). Mean steps are 3-seed averages; pooled-weighted steps match within $\pm 0.5$ steps except Flat AntMaze (214.9 pooled vs.\ 216.7 seed average), and Cube True Exact-Veto mean steps averages the two non-zero seeds (s42 and s44).}
+\label{tab:perseed}
+\end{table}
+
+\section{Compute Budget and Reproducibility}
+\label{app:repro}
+
+\paragraph{Total cloud spend.}
+All staging, single-pass multi-seed encoding, training, 3-seed evaluations, verbatim upstream audits, qualitative animations, the 48-run red-team hardening sprint, and the 9-run true exact-veto verification executed on Modal A100-40GB GPUs (\$2.10/hr) for a verified grand total of \$61.20. Specifically: Tracks W1--W2 (Push-T and TwoRoom, \$6.24), Track W3 core (Visual AntMaze, \$18.28), Track W3 full 50-task verbatim \texttt{bs=1} audit (6,828.6\,s, \$3.98), Track W4 (OGBench-Cube, \$3.66), and Track W5 (FourRoom Distractors, \$7.22) sum to \$39.38; Track W6 (48 hardening runs, 8.53 GPU-hr: Cube \$4.23, FourRoom \$3.41, AntMaze \$6.29, Push-T and TwoRoom \$3.98) totals \$17.90 billed exactly; and Track W6b (9 true exact-veto runs, 1.87 GPU-hr, 6,722.0\,s: AntMaze \$2.50, Cube \$0.70, FourRoom \$0.72) adds \$3.92.
+
+\paragraph{Pinned stack and zero-leakage protocol.}
+Train/eval disjointness is programmatically asserted (\texttt{split\_seed=42}) on Push-T and TwoRoom and guaranteed by official disjoint frozen evaluation trajectory files (\texttt{expert\_grid\_d3\_n50.pt}, \texttt{goal\_offset\_20\_pickup\_val.pt}, and \texttt{fourroom\_tp35\_cross2\_goal75\_n50\_d1.pt}) against official training corpora (\texttt{visual\_antmaze\_medium\_explore\_stitch\_train.h5}, \texttt{quentinll/lewm-cube} first 9,800 episodes via \texttt{split\_cube.py}, and \texttt{fourroom\_tp35\_d1.h5}) and held-out \texttt{*\_val.h5} splits. Calibration split provenance is strict: $\bar{d}_{\theta,\mathrm{rand}}$ is computed on \texttt{z\_train} across all five benchmarks, while Euclidean $d_1$, $d_{\mathrm{rand}}$, and $\mathrm{sat}$ come from \texttt{z\_train} on Push-T and TwoRoom and from held-out \texttt{z\_val} (disjoint from all 50 official evaluation tasks) on AntMaze, Cube, and FourRoom. All three 3-to-4-level simulated \textsc{H-JEPA} suites run on pinned \texttt{kevinghst/H-JEPA} dependencies (\texttt{mujoco==3.14.0}, \texttt{dm\_control==1.0.47}, \texttt{ogbench==1.2.1}, \texttt{gymnasium==1.2.3}, \texttt{torch==2.7.1}, \texttt{stable-pretraining==0.1.7}, \texttt{SDPBackend.MATH}, and \texttt{planning\_context=1}). Every figure, table, confidence interval, and $p$-value is derived programmatically from raw evaluation summaries compiled in \texttt{paper/verified\_facts.json} (schema \texttt{2.0-post-W6b-forensic-audit}). Code, configurations, auditable evaluation summaries, and qualitative rollout visualizations are publicly released under the MIT License at \url{https://github.com/et0x/zoom-jepa} and \url{https://et0x.github.io/zoom-jepa/}.
+
+\end{document}

@@ -1,0 +1,50 @@
+[
+  {
+    "run_id": "fourroom_zoom_v2_qmcost_s42",
+    "arm": "ZoomJEPA_v2_QMCost_on_FourRoomLeWM",
+    "seed": 42,
+    "horizon_local": 4,
+    "receding_horizon": 2,
+    "num_samples": 100,
+    "gd_lr": 0.1,
+    "use_qm_local_cost": true,
+    "chunk_size": 10,
+    "gd_batch_size": 5,
+    "eval_budget": 210,
+    "goal_offset_steps": 60
+  },
+  {
+    "run_id": "fourroom_zoom_v2_h2_l2cost_s42",
+    "arm": "ZoomJEPA_v2_L2Cost_on_FourRoomLeWM",
+    "seed": 42,
+    "horizon_local": 2,
+    "receding_horizon": 2,
+    "num_samples": 100,
+    "gd_lr": 0.08,
+    "h_max": 2.8,
+    "h_min": 1.2,
+    "pop_thresh": 1.2,
+    "use_qm_local_cost": false,
+    "chunk_size": 10,
+    "gd_batch_size": 5,
+    "eval_budget": 210,
+    "goal_offset_steps": 60
+  },
+  {
+    "run_id": "fourroom_zoom_v2_h2_qmcost_s42",
+    "arm": "ZoomJEPA_v2_QMCost_on_FourRoomLeWM",
+    "seed": 42,
+    "horizon_local": 2,
+    "receding_horizon": 2,
+    "num_samples": 100,
+    "gd_lr": 0.08,
+    "h_max": 2.8,
+    "h_min": 1.2,
+    "pop_thresh": 1.2,
+    "use_qm_local_cost": true,
+    "chunk_size": 10,
+    "gd_batch_size": 5,
+    "eval_budget": 210,
+    "goal_offset_steps": 60
+  }
+]

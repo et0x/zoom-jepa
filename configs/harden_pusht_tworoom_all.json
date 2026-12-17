@@ -1,0 +1,98 @@
+[
+  {
+    "run_id": "harden_pusht_shorthops_exactveto_rh5",
+    "env_key": "pusht",
+    "arm": "ShortHops_ExactVeto",
+    "veto_mode": "exact_cost",
+    "receding_horizon": 5,
+    "seed": 42,
+    "goal_offsets": [25, 50, 75]
+  },
+  {
+    "run_id": "harden_pusht_flat_rh3",
+    "env_key": "pusht",
+    "arm": "Flat_LeWM_CEM",
+    "receding_horizon": 3,
+    "seed": 42,
+    "goal_offsets": [25, 50, 75]
+  },
+  {
+    "run_id": "harden_pusht_shorthops_exactveto_rh3",
+    "env_key": "pusht",
+    "arm": "ShortHops_ExactVeto",
+    "veto_mode": "exact_cost",
+    "receding_horizon": 3,
+    "seed": 42,
+    "goal_offsets": [25, 50, 75]
+  },
+  {
+    "run_id": "harden_pusht_zoom_v2_rh5_strict_s42",
+    "env_key": "pusht",
+    "arm": "ZoomJEPA_v2_Unified",
+    "rev_leak": 0.05,
+    "strict_rh5": true,
+    "receding_horizon": 5,
+    "seed": 42,
+    "goal_offsets": [25, 50, 75]
+  },
+  {
+    "run_id": "harden_pusht_zoom_v2_unified_s42",
+    "env_key": "pusht",
+    "arm": "ZoomJEPA_v2_Unified",
+    "rev_leak": 0.05,
+    "strict_rh5": false,
+    "receding_horizon": 5,
+    "seed": 42,
+    "goal_offsets": [25, 50, 75]
+  },
+  {
+    "run_id": "harden_pusht_zoom_v2_unified_s43",
+    "env_key": "pusht",
+    "arm": "ZoomJEPA_v2_Unified",
+    "rev_leak": 0.05,
+    "strict_rh5": false,
+    "receding_horizon": 5,
+    "seed": 43,
+    "goal_offsets": [25, 50, 75]
+  },
+  {
+    "run_id": "harden_pusht_zoom_v2_unified_s44",
+    "env_key": "pusht",
+    "arm": "ZoomJEPA_v2_Unified",
+    "rev_leak": 0.05,
+    "strict_rh5": false,
+    "receding_horizon": 5,
+    "seed": 44,
+    "goal_offsets": [25, 50, 75]
+  },
+  {
+    "run_id": "harden_tworoom_zoom_v2_unified_s42",
+    "env_key": "tworoom",
+    "arm": "ZoomJEPA_v2_Unified",
+    "rev_leak": 0.05,
+    "strict_rh5": false,
+    "receding_horizon": 5,
+    "seed": 42,
+    "goal_offsets": [25, 50, 75]
+  },
+  {
+    "run_id": "harden_tworoom_zoom_v2_unified_s43",
+    "env_key": "tworoom",
+    "arm": "ZoomJEPA_v2_Unified",
+    "rev_leak": 0.05,
+    "strict_rh5": false,
+    "receding_horizon": 5,
+    "seed": 43,
+    "goal_offsets": [25, 50, 75]
+  },
+  {
+    "run_id": "harden_tworoom_zoom_v2_unified_s44",
+    "env_key": "tworoom",
+    "arm": "ZoomJEPA_v2_Unified",
+    "rev_leak": 0.05,
+    "strict_rh5": false,
+    "receding_horizon": 5,
+    "seed": 44,
+    "goal_offsets": [25, 50, 75]
+  }
+]

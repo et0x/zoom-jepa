@@ -1,0 +1,38 @@
+[
+  {
+    "run_id": "fourroom_hjepa_l3_s43",
+    "arm": "H_JEPA_L3",
+    "seed": 43,
+    "chunk_size": 10,
+    "gd_batch_size": 5,
+    "eval_budget": 210,
+    "goal_offset_steps": 60
+  },
+  {
+    "run_id": "fourroom_hjepa_l3_s44",
+    "arm": "H_JEPA_L3",
+    "seed": 44,
+    "chunk_size": 10,
+    "gd_batch_size": 5,
+    "eval_budget": 210,
+    "goal_offset_steps": 60
+  },
+  {
+    "run_id": "fourroom_hwm_l3_s43",
+    "arm": "HWM_L3",
+    "seed": 43,
+    "chunk_size": 10,
+    "gd_batch_size": 5,
+    "eval_budget": 210,
+    "goal_offset_steps": 60
+  },
+  {
+    "run_id": "fourroom_hwm_l3_s44",
+    "arm": "HWM_L3",
+    "seed": 44,
+    "chunk_size": 10,
+    "gd_batch_size": 5,
+    "eval_budget": 210,
+    "goal_offset_steps": 60
+  }
+]

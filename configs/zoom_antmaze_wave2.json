@@ -1,0 +1,43 @@
+[
+  {
+    "run_id": "antmaze_shorthops_pat006_on_lewm_s42",
+    "arm": "ShortHops_PAT006_on_LeWM",
+    "space": "ant_lewm",
+    "graph_max_nodes": 500000,
+    "horizon_local": 4,
+    "gd_lr": 0.06,
+    "seed": 42,
+    "chunk_size": 25,
+    "gd_batch_size": 5,
+    "eval_budget": 350
+  },
+  {
+    "run_id": "antmaze_zoom_v2_nostitch_on_lewm_s42",
+    "arm": "ZoomJEPA_v2_NoStitch_on_LeWM",
+    "space": "ant_lewm",
+    "use_stitch": false,
+    "qm_steps": 10000,
+    "mid_steps": 12000,
+    "horizon_local": 4,
+    "gd_lr": 0.06,
+    "seed": 42,
+    "chunk_size": 25,
+    "gd_batch_size": 5,
+    "eval_budget": 350
+  },
+  {
+    "run_id": "antmaze_hjepa_l3_plus_zoom_v3_s42",
+    "arm": "HJEPA_L3_plus_ZoomJEPA_v3",
+    "space": "ant_hjepa_l3",
+    "use_stitch": true,
+    "graph_max_nodes": 500000,
+    "qm_steps": 10000,
+    "mid_steps": 12000,
+    "horizon_local": 4,
+    "gd_lr": 0.06,
+    "seed": 42,
+    "chunk_size": 25,
+    "gd_batch_size": 5,
+    "eval_budget": 350
+  }
+]

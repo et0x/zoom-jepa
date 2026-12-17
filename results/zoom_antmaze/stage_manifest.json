@@ -1,0 +1,301 @@
+{
+  "seeds": [
+    42
+  ],
+  "files": {
+    "visual_antmaze_medium_explore_stitch_train.h5": 21977.64,
+    "visual_antmaze_medium_stitch_val.h5": 1385.78,
+    "eval_trajs/ant/expert_grid_d3_n50.pt": 155.12,
+    "ant/ant_lewm/seed42/ant_lewm_object.ckpt": 49.59,
+    "ant/ant_lewm/seed42/normalizer.pt": 0.0,
+    "ant/ant_hjepa_l3/seed42/ant_hjepa_l3_object.ckpt": 139.54,
+    "ant/ant_hjepa_l3/seed42/normalizer.pt": 0.0
+  },
+  "h5_visual_antmaze_medium_explore_stitch_train.h5": {
+    "keys": [
+      "action",
+      "ep_idx",
+      "ep_len",
+      "ep_offset",
+      "pixels",
+      "proprio",
+      "qpos",
+      "qvel",
+      "step_idx",
+      "xy"
+    ],
+    "shapes": {
+      "action": [
+        10050000,
+        8
+      ],
+      "ep_idx": [
+        10050000
+      ],
+      "ep_len": [
+        25000
+      ],
+      "ep_offset": [
+        25000
+      ],
+      "pixels": [
+        10050000,
+        64,
+        64,
+        3
+      ],
+      "proprio": [
+        10050000,
+        29
+      ],
+      "qpos": [
+        10050000,
+        15
+      ],
+      "qvel": [
+        10050000,
+        14
+      ],
+      "step_idx": [
+        10050000
+      ],
+      "xy": [
+        10050000,
+        2
+      ]
+    },
+    "dtypes": {
+      "action": "float32",
+      "ep_idx": "int32",
+      "ep_len": "int32",
+      "ep_offset": "int64",
+      "pixels": "uint8",
+      "proprio": "float32",
+      "qpos": "float64",
+      "qvel": "float64",
+      "step_idx": "int64",
+      "xy": "float64"
+    },
+    "num_episodes": 25000,
+    "ep_len_min_med_max": [
+      402,
+      402,
+      402
+    ],
+    "total_blocks_stride5": 2025000
+  },
+  "h5_visual_antmaze_medium_stitch_val.h5": {
+    "keys": [
+      "action",
+      "direction",
+      "env_name",
+      "ep_idx",
+      "ep_len",
+      "ep_offset",
+      "goal",
+      "goal_ij",
+      "goal_xy",
+      "id",
+      "init_ij",
+      "init_xy",
+      "pixels",
+      "prev_qpos",
+      "prev_qvel",
+      "proprio",
+      "qpos",
+      "qvel",
+      "render_time",
+      "reward",
+      "step_idx",
+      "success",
+      "terminated",
+      "truncated",
+      "xy"
+    ],
+    "shapes": {
+      "action": [
+        502500,
+        8
+      ],
+      "direction": [
+        502500,
+        2
+      ],
+      "env_name": [
+        502500
+      ],
+      "ep_idx": [
+        502500
+      ],
+      "ep_len": [
+        1250
+      ],
+      "ep_offset": [
+        1250
+      ],
+      "goal": [
+        502500,
+        64,
+        64,
+        3
+      ],
+      "goal_ij": [
+        502500,
+        2
+      ],
+      "goal_xy": [
+        502500,
+        2
+      ],
+      "id": [
+        502500
+      ],
+      "init_ij": [
+        502500,
+        2
+      ],
+      "init_xy": [
+        502500,
+        2
+      ],
+      "pixels": [
+        502500,
+        64,
+        64,
+        3
+      ],
+      "prev_qpos": [
+        502500,
+        15
+      ],
+      "prev_qvel": [
+        502500,
+        14
+      ],
+      "proprio": [
+        502500,
+        29
+      ],
+      "qpos": [
+        502500,
+        15
+      ],
+      "qvel": [
+        502500,
+        14
+      ],
+      "render_time": [
+        502500
+      ],
+      "reward": [
+        502500
+      ],
+      "step_idx": [
+        502500
+      ],
+      "success": [
+        502500
+      ],
+      "terminated": [
+        502500
+      ],
+      "truncated": [
+        502500
+      ],
+      "xy": [
+        502500,
+        2
+      ]
+    },
+    "dtypes": {
+      "action": "float32",
+      "direction": "float32",
+      "env_name": "object",
+      "ep_idx": "int32",
+      "ep_len": "int32",
+      "ep_offset": "int64",
+      "goal": "uint8",
+      "goal_ij": "int32",
+      "goal_xy": "float32",
+      "id": "int64",
+      "init_ij": "int32",
+      "init_xy": "float32",
+      "pixels": "uint8",
+      "prev_qpos": "float64",
+      "prev_qvel": "float64",
+      "proprio": "float32",
+      "qpos": "float64",
+      "qvel": "float64",
+      "render_time": "float64",
+      "reward": "float64",
+      "step_idx": "int64",
+      "success": "float64",
+      "terminated": "bool",
+      "truncated": "bool",
+      "xy": "float64"
+    },
+    "num_episodes": 1250,
+    "ep_len_min_med_max": [
+      402,
+      402,
+      402
+    ],
+    "total_blocks_stride5": 101250
+  },
+  "eval_trajs_keys": [
+    "format",
+    "data",
+    "columns",
+    "episodes_idx",
+    "start_steps",
+    "goal_steps",
+    "segment_lengths",
+    "goal_offset_steps",
+    "eval_budget",
+    "process",
+    "task_info"
+  ],
+  "eval_trajs_n": 50,
+  "eval_trajs_ep0_keys": [
+    "goal",
+    "env_name",
+    "xy",
+    "qpos",
+    "qvel",
+    "proprio",
+    "prev_qpos",
+    "prev_qvel",
+    "success",
+    "init_ij",
+    "init_xy",
+    "goal_ij",
+    "goal_xy",
+    "direction",
+    "render_time",
+    "pixels",
+    "observation",
+    "reward",
+    "terminated",
+    "truncated",
+    "action",
+    "step_idx",
+    "id",
+    "goal_qpos",
+    "goal_qvel",
+    "goal_proprio"
+  ],
+  "ckpt_ant_lewm_type": "HJEPA",
+  "ckpt_ant_lewm_num_levels": 1,
+  "ckpt_ant_lewm_l1_stride": 1,
+  "ckpt_ant_lewm_l1_enc": "FusionEncoder",
+  "ckpt_ant_hjepa_l3_type": "HJEPA",
+  "ckpt_ant_hjepa_l3_num_levels": 3,
+  "ckpt_ant_hjepa_l3_l1_stride": 1,
+  "ckpt_ant_hjepa_l3_l1_enc": "FusionEncoder",
+  "ckpt_ant_hjepa_l3_l2_stride": 2,
+  "ckpt_ant_hjepa_l3_l2_enc": "ProjectedEncoder",
+  "ckpt_ant_hjepa_l3_l3_stride": 2,
+  "ckpt_ant_hjepa_l3_l3_enc": "ProjectedEncoder",
+  "sim_smoke_ok": true,
+  "wall_s": 123.37
+}

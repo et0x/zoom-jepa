@@ -1,0 +1,30 @@
+[
+  {
+    "run_id": "fourroom_zoom_v2_qmcost_s43",
+    "arm": "ZoomJEPA_v2_QMCost_on_FourRoomLeWM",
+    "seed": 43,
+    "horizon_local": 4,
+    "receding_horizon": 2,
+    "num_samples": 100,
+    "gd_lr": 0.1,
+    "use_qm_local_cost": true,
+    "chunk_size": 10,
+    "gd_batch_size": 5,
+    "eval_budget": 210,
+    "goal_offset_steps": 60
+  },
+  {
+    "run_id": "fourroom_zoom_v2_qmcost_s44",
+    "arm": "ZoomJEPA_v2_QMCost_on_FourRoomLeWM",
+    "seed": 44,
+    "horizon_local": 4,
+    "receding_horizon": 2,
+    "num_samples": 100,
+    "gd_lr": 0.1,
+    "use_qm_local_cost": true,
+    "chunk_size": 10,
+    "gd_batch_size": 5,
+    "eval_budget": 210,
+    "goal_offset_steps": 60
+  }
+]

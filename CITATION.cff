@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+title: "Think Coarse, Act Fine: Graph-Free Recursive Quasimetric Flow Planning in Frozen JEPA World Models"
+message: "If you use Zoom-JEPA, its code, or its auditable benchmark summaries in your research, please cite this work."
+type: software
+authors:
+  - family-names: Scott
+    given-names: Michael Jon
+    email: scomijo@gmail.com
+repository-code: "https://github.com/et0x/zoom-jepa"
+url: "https://et0x.github.io/zoom-jepa/"
+license: MIT
+version: "1.0.0"
+date-released: "2026-12-17"
+keywords:
+  - JEPA
+  - world models
+  - hierarchical planning
+  - quasimetric learning
+  - conditional flow matching
+  - model predictive control
+  - visual planning
+preferred-citation:
+  type: article
+  title: "Think Coarse, Act Fine: Graph-Free Recursive Quasimetric Flow Planning in Frozen JEPA World Models"
+  authors:
+    - family-names: Scott
+      given-names: Michael Jon
+      email: scomijo@gmail.com
+  year: 2026
+  url: "https://et0x.github.io/zoom-jepa/"

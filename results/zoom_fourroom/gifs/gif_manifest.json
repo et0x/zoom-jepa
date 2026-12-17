@@ -1,0 +1,113 @@
+{
+  "seed": 42,
+  "task_indices": [
+    31,
+    38,
+    16,
+    2
+  ],
+  "use_qm_local_cost": true,
+  "wall_s": 304.29,
+  "gifs": [
+    {
+      "task_idx": 31,
+      "gif_name": "fourroom_task31_4panel.gif",
+      "final_png_name": "fourroom_task31_4panel_final.png",
+      "n_frames": 120,
+      "gif_mid_pixel_diff": 0.51,
+      "outcomes": {
+        "Flat LeWM (H=23)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "ShortHops (Directed Graph)": {
+          "solved": true,
+          "solved_step": 124
+        },
+        "H-JEPA-3 (3-Level)": {
+          "solved": true,
+          "solved_step": 180
+        },
+        "Zoom-JEPA v2 QM-Cost (0-Graph)": {
+          "solved": true,
+          "solved_step": 129
+        }
+      }
+    },
+    {
+      "task_idx": 38,
+      "gif_name": "fourroom_task38_4panel.gif",
+      "final_png_name": "fourroom_task38_4panel_final.png",
+      "n_frames": 120,
+      "gif_mid_pixel_diff": 0.51,
+      "outcomes": {
+        "Flat LeWM (H=23)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "ShortHops (Directed Graph)": {
+          "solved": true,
+          "solved_step": 164
+        },
+        "H-JEPA-3 (3-Level)": {
+          "solved": true,
+          "solved_step": 177
+        },
+        "Zoom-JEPA v2 QM-Cost (0-Graph)": {
+          "solved": true,
+          "solved_step": 118
+        }
+      }
+    },
+    {
+      "task_idx": 16,
+      "gif_name": "fourroom_task16_4panel.gif",
+      "final_png_name": "fourroom_task16_4panel_final.png",
+      "n_frames": 120,
+      "gif_mid_pixel_diff": 1.13,
+      "outcomes": {
+        "Flat LeWM (H=23)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "ShortHops (Directed Graph)": {
+          "solved": true,
+          "solved_step": 208
+        },
+        "H-JEPA-3 (3-Level)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "Zoom-JEPA v2 QM-Cost (0-Graph)": {
+          "solved": true,
+          "solved_step": 98
+        }
+      }
+    },
+    {
+      "task_idx": 2,
+      "gif_name": "fourroom_task02_4panel.gif",
+      "final_png_name": "fourroom_task02_4panel_final.png",
+      "n_frames": 120,
+      "gif_mid_pixel_diff": 0.51,
+      "outcomes": {
+        "Flat LeWM (H=23)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "ShortHops (Directed Graph)": {
+          "solved": true,
+          "solved_step": 153
+        },
+        "H-JEPA-3 (3-Level)": {
+          "solved": true,
+          "solved_step": 193
+        },
+        "Zoom-JEPA v2 QM-Cost (0-Graph)": {
+          "solved": true,
+          "solved_step": 144
+        }
+      }
+    }
+  ]
+}

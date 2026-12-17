@@ -1,0 +1,220 @@
+{
+  "pusht": {
+    "wall_s": 57.37,
+    "items": [
+      {
+        "gif_path": "/vol/results/zoom_jepa/gifs/pusht_ep894_zoom_only_1.gif",
+        "png_path": "/vol/results/zoom_jepa/gifs/pusht_ep894_zoom_only_1_final.png",
+        "gif_mb": 0.74,
+        "n_frames": 94,
+        "motion_mean_abs_diff": {
+          "Flat LeWM + CEM": 6.142,
+          "ShortHops (PAT-006)": 5.721,
+          "Zoom-JEPA v2": 5.577
+        },
+        "outcomes": {
+          "Flat LeWM + CEM": false,
+          "ShortHops (PAT-006)": true,
+          "Zoom-JEPA v2": true
+        },
+        "steps_used": {
+          "Flat LeWM + CEM": 150,
+          "ShortHops (PAT-006)": 75,
+          "Zoom-JEPA v2": 80
+        },
+        "tag": "zoom_only_1",
+        "ep_id": 894,
+        "start_step": 9,
+        "local_gif": "results\\zoom_jepa\\gifs\\pusht_ep894_zoom_only_1.gif",
+        "local_png": "results\\zoom_jepa\\gifs\\pusht_ep894_zoom_only_1_final.png"
+      },
+      {
+        "gif_path": "/vol/results/zoom_jepa/gifs/pusht_ep1275_zoom_only_2.gif",
+        "png_path": "/vol/results/zoom_jepa/gifs/pusht_ep1275_zoom_only_2_final.png",
+        "gif_mb": 0.76,
+        "n_frames": 94,
+        "motion_mean_abs_diff": {
+          "Flat LeWM + CEM": 3.532,
+          "ShortHops (PAT-006)": 6.44,
+          "Zoom-JEPA v2": 5.845
+        },
+        "outcomes": {
+          "Flat LeWM + CEM": false,
+          "ShortHops (PAT-006)": false,
+          "Zoom-JEPA v2": false
+        },
+        "steps_used": {
+          "Flat LeWM + CEM": 150,
+          "ShortHops (PAT-006)": 150,
+          "Zoom-JEPA v2": 150
+        },
+        "tag": "zoom_only_2",
+        "ep_id": 1275,
+        "start_step": 27,
+        "local_gif": "results\\zoom_jepa\\gifs\\pusht_ep1275_zoom_only_2.gif",
+        "local_png": "results\\zoom_jepa\\gifs\\pusht_ep1275_zoom_only_2_final.png"
+      },
+      {
+        "gif_path": "/vol/results/zoom_jepa/gifs/pusht_ep1410_both_beat_flat.gif",
+        "png_path": "/vol/results/zoom_jepa/gifs/pusht_ep1410_both_beat_flat_final.png",
+        "gif_mb": 0.7,
+        "n_frames": 94,
+        "motion_mean_abs_diff": {
+          "Flat LeWM + CEM": 6.305,
+          "ShortHops (PAT-006)": 5.596,
+          "Zoom-JEPA v2": 5.37
+        },
+        "outcomes": {
+          "Flat LeWM + CEM": false,
+          "ShortHops (PAT-006)": true,
+          "Zoom-JEPA v2": true
+        },
+        "steps_used": {
+          "Flat LeWM + CEM": 150,
+          "ShortHops (PAT-006)": 75,
+          "Zoom-JEPA v2": 31
+        },
+        "tag": "both_beat_flat",
+        "ep_id": 1410,
+        "start_step": 36,
+        "local_gif": "results\\zoom_jepa\\gifs\\pusht_ep1410_both_beat_flat.gif",
+        "local_png": "results\\zoom_jepa\\gifs\\pusht_ep1410_both_beat_flat_final.png"
+      },
+      {
+        "gif_path": "/vol/results/zoom_jepa/gifs/pusht_ep3046_zoom_only_3.gif",
+        "png_path": "/vol/results/zoom_jepa/gifs/pusht_ep3046_zoom_only_3_final.png",
+        "gif_mb": 0.76,
+        "n_frames": 94,
+        "motion_mean_abs_diff": {
+          "Flat LeWM + CEM": 5.629,
+          "ShortHops (PAT-006)": 6.017,
+          "Zoom-JEPA v2": 5.77
+        },
+        "outcomes": {
+          "Flat LeWM + CEM": true,
+          "ShortHops (PAT-006)": false,
+          "Zoom-JEPA v2": true
+        },
+        "steps_used": {
+          "Flat LeWM + CEM": 50,
+          "ShortHops (PAT-006)": 150,
+          "Zoom-JEPA v2": 74
+        },
+        "tag": "zoom_only_3",
+        "ep_id": 3046,
+        "start_step": 42,
+        "local_gif": "results\\zoom_jepa\\gifs\\pusht_ep3046_zoom_only_3.gif",
+        "local_png": "results\\zoom_jepa\\gifs\\pusht_ep3046_zoom_only_3_final.png"
+      }
+    ]
+  },
+  "tworoom": {
+    "wall_s": 69.99,
+    "items": [
+      {
+        "gif_path": "/vol/results/zoom_jepa/gifs/tworoom_ep693_zoom_only_1.gif",
+        "png_path": "/vol/results/zoom_jepa/gifs/tworoom_ep693_zoom_only_1_final.png",
+        "gif_mb": 1.01,
+        "n_frames": 94,
+        "motion_mean_abs_diff": {
+          "Flat LeWM + CEM": 1.672,
+          "ShortHops (PAT-006)": 2.196,
+          "Zoom-JEPA v2": 2.202
+        },
+        "outcomes": {
+          "Flat LeWM + CEM": false,
+          "ShortHops (PAT-006)": true,
+          "Zoom-JEPA v2": true
+        },
+        "steps_used": {
+          "Flat LeWM + CEM": 150,
+          "ShortHops (PAT-006)": 138,
+          "Zoom-JEPA v2": 67
+        },
+        "tag": "zoom_only_1",
+        "ep_id": 693,
+        "start_step": 17,
+        "local_gif": "results\\zoom_jepa\\gifs\\tworoom_ep693_zoom_only_1.gif",
+        "local_png": "results\\zoom_jepa\\gifs\\tworoom_ep693_zoom_only_1_final.png"
+      },
+      {
+        "gif_path": "/vol/results/zoom_jepa/gifs/tworoom_ep904_zoom_only_2.gif",
+        "png_path": "/vol/results/zoom_jepa/gifs/tworoom_ep904_zoom_only_2_final.png",
+        "gif_mb": 1.09,
+        "n_frames": 94,
+        "motion_mean_abs_diff": {
+          "Flat LeWM + CEM": 2.072,
+          "ShortHops (PAT-006)": 2.205,
+          "Zoom-JEPA v2": 2.206
+        },
+        "outcomes": {
+          "Flat LeWM + CEM": false,
+          "ShortHops (PAT-006)": true,
+          "Zoom-JEPA v2": false
+        },
+        "steps_used": {
+          "Flat LeWM + CEM": 150,
+          "ShortHops (PAT-006)": 114,
+          "Zoom-JEPA v2": 150
+        },
+        "tag": "zoom_only_2",
+        "ep_id": 904,
+        "start_step": 12,
+        "local_gif": "results\\zoom_jepa\\gifs\\tworoom_ep904_zoom_only_2.gif",
+        "local_png": "results\\zoom_jepa\\gifs\\tworoom_ep904_zoom_only_2_final.png"
+      },
+      {
+        "gif_path": "/vol/results/zoom_jepa/gifs/tworoom_ep446_both_beat_flat.gif",
+        "png_path": "/vol/results/zoom_jepa/gifs/tworoom_ep446_both_beat_flat_final.png",
+        "gif_mb": 0.92,
+        "n_frames": 94,
+        "motion_mean_abs_diff": {
+          "Flat LeWM + CEM": 2.033,
+          "ShortHops (PAT-006)": 2.162,
+          "Zoom-JEPA v2": 2.203
+        },
+        "outcomes": {
+          "Flat LeWM + CEM": false,
+          "ShortHops (PAT-006)": true,
+          "Zoom-JEPA v2": true
+        },
+        "steps_used": {
+          "Flat LeWM + CEM": 150,
+          "ShortHops (PAT-006)": 68,
+          "Zoom-JEPA v2": 82
+        },
+        "tag": "both_beat_flat",
+        "ep_id": 446,
+        "start_step": 2,
+        "local_gif": "results\\zoom_jepa\\gifs\\tworoom_ep446_both_beat_flat.gif",
+        "local_png": "results\\zoom_jepa\\gifs\\tworoom_ep446_both_beat_flat_final.png"
+      },
+      {
+        "gif_path": "/vol/results/zoom_jepa/gifs/tworoom_ep1653_zoom_only_3.gif",
+        "png_path": "/vol/results/zoom_jepa/gifs/tworoom_ep1653_zoom_only_3_final.png",
+        "gif_mb": 1.07,
+        "n_frames": 94,
+        "motion_mean_abs_diff": {
+          "Flat LeWM + CEM": 2.189,
+          "ShortHops (PAT-006)": 2.2,
+          "Zoom-JEPA v2": 2.178
+        },
+        "outcomes": {
+          "Flat LeWM + CEM": false,
+          "ShortHops (PAT-006)": true,
+          "Zoom-JEPA v2": true
+        },
+        "steps_used": {
+          "Flat LeWM + CEM": 150,
+          "ShortHops (PAT-006)": 127,
+          "Zoom-JEPA v2": 122
+        },
+        "tag": "zoom_only_3",
+        "ep_id": 1653,
+        "start_step": 10,
+        "local_gif": "results\\zoom_jepa\\gifs\\tworoom_ep1653_zoom_only_3.gif",
+        "local_png": "results\\zoom_jepa\\gifs\\tworoom_ep1653_zoom_only_3_final.png"
+      }
+    ]
+  }
+}

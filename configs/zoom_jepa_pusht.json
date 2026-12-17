@@ -1,0 +1,14 @@
+[
+  {
+    "run_id": "zoom_jepa_pusht_v1",
+    "env_key": "pusht",
+    "seed": 42,
+    "num_eval": 100,
+    "chunk_envs": 50,
+    "cem_batch_size": 25,
+    "goal_offsets": [25, 50, 75],
+    "qm_steps": 6000,
+    "mid_steps": 8000,
+    "run_low_cov_25": true
+  }
+]

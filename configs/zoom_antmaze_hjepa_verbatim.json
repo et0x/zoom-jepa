@@ -1,0 +1,8 @@
+[
+  {
+    "run_id": "antmaze_hjepa_l3_official_bs1_s42",
+    "arm": "H_JEPA_L3_official_verbatim",
+    "seed": 42,
+    "eval_budget": 350
+  }
+]

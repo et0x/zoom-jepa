@@ -1,0 +1,290 @@
+{
+  "pusht": {
+    "env": "pusht",
+    "swm_env": "swm/PushT-v1",
+    "ckpt_type": "OrderedDict",
+    "ckpt_top_keys": [
+      "encoder.embeddings.cls_token",
+      "encoder.embeddings.position_embeddings",
+      "encoder.embeddings.patch_embeddings.projection.weight",
+      "encoder.embeddings.patch_embeddings.projection.bias",
+      "encoder.encoder.layer.0.attention.attention.query.weight",
+      "encoder.encoder.layer.0.attention.attention.query.bias",
+      "encoder.encoder.layer.0.attention.attention.key.weight",
+      "encoder.encoder.layer.0.attention.attention.key.bias",
+      "encoder.encoder.layer.0.attention.attention.value.weight",
+      "encoder.encoder.layer.0.attention.attention.value.bias",
+      "encoder.encoder.layer.0.attention.output.dense.weight",
+      "encoder.encoder.layer.0.attention.output.dense.bias"
+    ],
+    "ckpt_n_tensors": 303,
+    "config_target": "stable_worldmodel.wm.lewm.LeWM",
+    "ckpt_size_mb": 72.29,
+    "h5_path": "/vol/datasets/lewm_official/pusht_expert_train.h5",
+    "h5_size_gb": 46.301,
+    "h5_keys": [
+      "action",
+      "ep_len",
+      "ep_offset",
+      "episode_idx",
+      "pixels",
+      "proprio",
+      "state",
+      "step_idx"
+    ],
+    "h5_shapes": {
+      "action": [
+        2336736,
+        2
+      ],
+      "ep_len": [
+        18685
+      ],
+      "ep_offset": [
+        18685
+      ],
+      "episode_idx": [
+        2336736
+      ],
+      "pixels": [
+        2336736,
+        224,
+        224,
+        3
+      ],
+      "proprio": [
+        2336736,
+        4
+      ],
+      "state": [
+        2336736,
+        7
+      ],
+      "step_idx": [
+        2336736
+      ]
+    },
+    "h5_dtypes": {
+      "action": "float32",
+      "ep_len": "int32",
+      "ep_offset": "int64",
+      "episode_idx": "int64",
+      "pixels": "uint8",
+      "proprio": "float32",
+      "state": "float32",
+      "step_idx": "int64"
+    },
+    "num_episodes": 18685,
+    "ep_len_min_med_max": [
+      49,
+      123,
+      246
+    ],
+    "n_eps_ge_85": 15857,
+    "swm_version": "unknown",
+    "has_swm_lewm": true,
+    "lewm_methods": [
+      "T_destination",
+      "_apply",
+      "_call_impl",
+      "_compiled_call_impl",
+      "_get_backward_hooks",
+      "_get_backward_pre_hooks",
+      "_get_name",
+      "_load_from_state_dict",
+      "_maybe_warn_non_full_backward_hook",
+      "_named_members",
+      "_register_load_state_dict_pre_hook",
+      "_register_state_dict_hook",
+      "_replicate_for_data_parallel",
+      "_save_to_state_dict",
+      "_slow_forward",
+      "_version",
+      "_wrapped_call_impl",
+      "add_module",
+      "apply",
+      "bfloat16",
+      "buffers",
+      "call_super_init",
+      "children",
+      "compile",
+      "cpu",
+      "criterion",
+      "cuda",
+      "double",
+      "dump_patches",
+      "encode"
+    ],
+    "cem_sig": "(self, model: stable_worldmodel.solver.solver.Costable, batch_size: int = 1, num_samples: int = 300, var_scale: float = 1, n_steps: int = 30, topk: int = 30, device: str | torch.device = 'cpu', seed: int = 1234, callbacks: list[stable_worldmodel.solver.callbacks.common.Callback] | None = None) -> None",
+    "load_pretrained_sig": "(name: str, cache_dir: str = None, extra_args=None)",
+    "lewm_from_pretrained_ok": false,
+    "sim_smoke_ok": true,
+    "world_eval_sig": "(episodes: 'int | None' = None, seed: 'int | None' = None, options: 'dict | None' = None, video: 'str | Path | None' = None, reset_mode: 'str | None' = None, dataset: 'Any' = None, episodes_idx: 'list[int] | None' = None, start_steps: 'list[int] | None' = None, goal_offset: 'int | None' = None, eval_budget: 'int | None' = None, callables: 'list[dict] | None' = None) -> 'dict'",
+    "wall_s": 211.79
+  },
+  "tworoom": {
+    "env": "tworoom",
+    "swm_env": "swm/TwoRoom-v1",
+    "ckpt_type": "OrderedDict",
+    "ckpt_top_keys": [
+      "encoder.embeddings.cls_token",
+      "encoder.embeddings.position_embeddings",
+      "encoder.embeddings.patch_embeddings.projection.weight",
+      "encoder.embeddings.patch_embeddings.projection.bias",
+      "encoder.encoder.layer.0.attention.attention.query.weight",
+      "encoder.encoder.layer.0.attention.attention.query.bias",
+      "encoder.encoder.layer.0.attention.attention.key.weight",
+      "encoder.encoder.layer.0.attention.attention.key.bias",
+      "encoder.encoder.layer.0.attention.attention.value.weight",
+      "encoder.encoder.layer.0.attention.attention.value.bias",
+      "encoder.encoder.layer.0.attention.output.dense.weight",
+      "encoder.encoder.layer.0.attention.output.dense.bias"
+    ],
+    "ckpt_n_tensors": 303,
+    "config_target": "stable_worldmodel.wm.lewm.LeWM",
+    "ckpt_size_mb": 72.29,
+    "h5_path": "/vol/datasets/lewm_official/tworoom.h5",
+    "h5_size_gb": 12.776,
+    "h5_keys": [
+      "action",
+      "distance_to_target",
+      "ep_idx",
+      "ep_len",
+      "ep_offset",
+      "id",
+      "observation",
+      "pixels",
+      "pos_agent",
+      "pos_target",
+      "proprio",
+      "render_time",
+      "reward",
+      "step_idx",
+      "terminated",
+      "truncated"
+    ],
+    "h5_shapes": {
+      "action": [
+        920809,
+        2
+      ],
+      "distance_to_target": [
+        920809
+      ],
+      "ep_idx": [
+        920809
+      ],
+      "ep_len": [
+        10000
+      ],
+      "ep_offset": [
+        10000
+      ],
+      "id": [
+        920809
+      ],
+      "observation": [
+        920809,
+        10
+      ],
+      "pixels": [
+        920809,
+        224,
+        224,
+        3
+      ],
+      "pos_agent": [
+        920809,
+        2
+      ],
+      "pos_target": [
+        920809,
+        2
+      ],
+      "proprio": [
+        920809,
+        2
+      ],
+      "render_time": [
+        920809
+      ],
+      "reward": [
+        920809
+      ],
+      "step_idx": [
+        920809
+      ],
+      "terminated": [
+        920809
+      ],
+      "truncated": [
+        920809
+      ]
+    },
+    "h5_dtypes": {
+      "action": "float32",
+      "distance_to_target": "float64",
+      "ep_idx": "int32",
+      "ep_len": "int32",
+      "ep_offset": "int64",
+      "id": "int64",
+      "observation": "float64",
+      "pixels": "uint8",
+      "pos_agent": "float32",
+      "pos_target": "float32",
+      "proprio": "float32",
+      "render_time": "float64",
+      "reward": "float64",
+      "step_idx": "int64",
+      "terminated": "bool",
+      "truncated": "bool"
+    },
+    "num_episodes": 10000,
+    "ep_len_min_med_max": [
+      31,
+      101,
+      101
+    ],
+    "n_eps_ge_85": 7671,
+    "swm_version": "unknown",
+    "has_swm_lewm": true,
+    "lewm_methods": [
+      "T_destination",
+      "_apply",
+      "_call_impl",
+      "_compiled_call_impl",
+      "_get_backward_hooks",
+      "_get_backward_pre_hooks",
+      "_get_name",
+      "_load_from_state_dict",
+      "_maybe_warn_non_full_backward_hook",
+      "_named_members",
+      "_register_load_state_dict_pre_hook",
+      "_register_state_dict_hook",
+      "_replicate_for_data_parallel",
+      "_save_to_state_dict",
+      "_slow_forward",
+      "_version",
+      "_wrapped_call_impl",
+      "add_module",
+      "apply",
+      "bfloat16",
+      "buffers",
+      "call_super_init",
+      "children",
+      "compile",
+      "cpu",
+      "criterion",
+      "cuda",
+      "double",
+      "dump_patches",
+      "encode"
+    ],
+    "cem_sig": "(self, model: stable_worldmodel.solver.solver.Costable, batch_size: int = 1, num_samples: int = 300, var_scale: float = 1, n_steps: int = 30, topk: int = 30, device: str | torch.device = 'cpu', seed: int = 1234, callbacks: list[stable_worldmodel.solver.callbacks.common.Callback] | None = None) -> None",
+    "load_pretrained_sig": "(name: str, cache_dir: str = None, extra_args=None)",
+    "lewm_from_pretrained_ok": false,
+    "sim_smoke_ok": true,
+    "world_eval_sig": "(episodes: 'int | None' = None, seed: 'int | None' = None, options: 'dict | None' = None, video: 'str | Path | None' = None, reset_mode: 'str | None' = None, dataset: 'Any' = None, episodes_idx: 'list[int] | None' = None, start_steps: 'list[int] | None' = None, goal_offset: 'int | None' = None, eval_budget: 'int | None' = None, callables: 'list[dict] | None' = None) -> 'dict'",
+    "wall_s": 54.15
+  }
+}

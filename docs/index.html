@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Think Coarse, Act Fine — Zoom-JEPA Project Page</title>
+  <meta name="description" content="Think Coarse, Act Fine: Graph-Free Recursive Quasimetric Flow Planning in Frozen JEPA World Models by Michael Jon Scott." />
+  <meta property="og:title" content="Think Coarse, Act Fine: Zoom-JEPA" />
+  <meta property="og:description" content="Graph-Free Recursive Quasimetric Flow Planning in Frozen JEPA World Models. +50.0 to +69.3 pp over frozen single-level LeWorldModel across 5 benchmarks with O(1) graph memory." />
+  <meta property="og:image" content="https://et0x.github.io/zoom-jepa/figures/fig1_method_overview.png" />
+  <meta property="og:url" content="https://et0x.github.io/zoom-jepa/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f8fafc;
+      --surface-alt: #f1f5f9;
+      --border: #e2e8f0;
+      --ink: #0f172a;
+      --ink-soft: #334155;
+      --muted: #64748b;
+      --accent: #0f766e;
+      --accent-dark: #115e59;
+      --accent-soft: #f0fdfa;
+      --accent-border: #99f6e4;
+      --blue: #1d4ed8;
+      --amber: #b45309;
+      --rose: #be123c;
+      --serif: "Source Serif 4", Georgia, Cambria, serif;
+      --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; font-size: 16px; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* Top sticky nav */
+    nav.topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0.72rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      display: inline-block;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 1.15rem;
+      font-size: 0.87rem;
+      font-weight: 500;
+      flex-wrap: wrap;
+    }
+    .nav-links a { color: var(--ink-soft); }
+    .nav-links a:hover { color: var(--accent); text-decoration: none; }
+
+    /* Hero header */
+    header.hero {
+      background: radial-gradient(1000px 420px at 50% -80px, rgba(15, 118, 110, 0.08), transparent 70%),
+                  linear-gradient(180deg, #fafdff 0%, #ffffff 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 3.4rem 1.25rem 2.8rem;
+      text-align: center;
+    }
+    .hero-inner {
+      max-width: 920px;
+      margin: 0 auto;
+    }
+    .kicker {
+      display: inline-block;
+      font-size: 0.76rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      border-radius: 999px;
+      padding: 0.25rem 0.85rem;
+      margin-bottom: 1.1rem;
+    }
+    h1.paper-title {
+      font-family: var(--serif);
+      font-size: clamp(2rem, 4.1vw, 3.05rem);
+      line-height: 1.16;
+      letter-spacing: -0.02em;
+      margin: 0 0 0.95rem;
+      color: var(--ink);
+      font-weight: 700;
+    }
+    .paper-subtitle {
+      font-size: 1.08rem;
+      color: var(--ink-soft);
+      max-width: 760px;
+      margin: 0 auto 1.35rem;
+    }
+    .author-block {
+      margin-bottom: 1.65rem;
+      font-size: 0.98rem;
+    }
+    .author-name {
+      font-weight: 600;
+      color: var(--ink);
+      font-size: 1.08rem;
+    }
+    .author-affil {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-top: 0.2rem;
+    }
+    .author-affil a { color: var(--ink-soft); font-weight: 500; }
+    .author-affil a:hover { color: var(--accent); }
+
+    .pill-row {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.7rem;
+      margin-top: 0.4rem;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.58rem 1.15rem;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+      transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+    .pill:hover {
+      text-decoration: none;
+      transform: translateY(-1px);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .pill.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .pill.primary:hover {
+      background: var(--accent-dark);
+      border-color: var(--accent-dark);
+      color: #ffffff;
+    }
+
+    /* Main container */
+    main {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 2.6rem 1.25rem 4rem;
+    }
+    section {
+      margin-bottom: 3.6rem;
+    }
+    h2.sec-title {
+      font-family: var(--serif);
+      font-size: 1.72rem;
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+      margin: 0 0 0.55rem;
+      color: var(--ink);
+    }
+    p.sec-lead {
+      color: var(--ink-soft);
+      margin: 0 0 1.45rem;
+      max-width: 820px;
+    }
+
+    /* Highlight stat cards */
+    .highlights-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+      margin-bottom: 2.2rem;
+    }
+    @media (max-width: 900px) {
+      .highlights-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 540px) {
+      .highlights-grid { grid-template-columns: 1fr; }
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem 1.15rem 1.1rem;
+      box-shadow: var(--shadow);
+    }
+    .stat-num {
+      font-family: var(--serif);
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: var(--accent);
+      line-height: 1.15;
+      margin-bottom: 0.35rem;
+    }
+    .stat-label {
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 0.25rem;
+    }
+    .stat-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    /* Plain-English Abstract box */
+    .abstract-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 1.5rem 1.75rem;
+      font-family: var(--serif);
+      font-size: 1.05rem;
+      line-height: 1.72;
+      color: var(--ink-soft);
+    }
+    .abstract-box p { margin: 0 0 0.9rem; }
+    .abstract-box p:last-child { margin-bottom: 0; }
+    .abstract-box strong { color: var(--ink); }
+
+    /* Rollout GIF gallery */
+    .gif-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1.25rem;
+    }
+    @media (max-width: 820px) {
+      .gif-grid { grid-template-columns: 1fr; }
+    }
+    .media-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+    }
+    .media-card.featured-center {
+      max-width: 680px;
+      margin: 1.25rem auto 0;
+    }
+    .media-head {
+      padding: 0.8rem 1rem 0.65rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.5rem;
+      background: var(--surface);
+      flex-wrap: wrap;
+    }
+    .media-title {
+      font-weight: 700;
+      font-size: 0.94rem;
+      color: var(--ink);
+    }
+    .media-tag {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--accent-dark);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 0.14rem 0.5rem;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .media-card img {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: #0b1220;
+      cursor: zoom-in;
+    }
+    .media-cap {
+      padding: 0.72rem 1rem 0.85rem;
+      font-size: 0.83rem;
+      color: var(--ink-soft);
+      line-height: 1.5;
+    }
+    .media-cap .win { color: var(--accent-dark); font-weight: 600; }
+    .media-cap .fail { color: var(--rose); font-weight: 600; }
+
+    /* Figure walkthrough */
+    .fig-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 1.6rem;
+    }
+    .fig-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .fig-card-header {
+      padding: 0.9rem 1.2rem;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.8rem;
+      flex-wrap: wrap;
+    }
+    .fig-num {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .fig-title {
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--ink);
+      margin-left: 0.5rem;
+    }
+    .fig-zoom-hint {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .fig-img-wrap {
+      padding: 1rem;
+      background: #ffffff;
+      text-align: center;
+    }
+    .fig-img-wrap img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 6px;
+      cursor: zoom-in;
+    }
+    .fig-caption {
+      padding: 0.85rem 1.25rem 1.1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.89rem;
+      color: var(--ink-soft);
+      background: #fcfdfd;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      background: #ffffff;
+      margin-bottom: 0.75rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+      text-align: left;
+    }
+    thead th {
+      background: var(--surface-alt);
+      color: var(--ink);
+      font-weight: 700;
+      padding: 0.75rem 0.85rem;
+      border-bottom: 2px solid var(--border);
+      white-space: nowrap;
+    }
+    tbody td {
+      padding: 0.7rem 0.85rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      color: var(--ink-soft);
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr.highlight-row {
+      background: var(--accent-soft);
+    }
+    tbody tr.highlight-row td {
+      color: var(--ink);
+    }
+    .num { font-variant-numeric: tabular-nums; }
+    .best { color: var(--accent-dark); font-weight: 700; }
+    .bad { color: var(--rose); font-weight: 600; }
+    .sub-note {
+      display: block;
+      font-size: 0.77rem;
+      color: var(--muted);
+      margin-top: 0.15rem;
+    }
+    .table-footnote {
+      font-size: 0.81rem;
+      color: var(--muted);
+      margin: 0.4rem 0 0;
+    }
+
+    /* Two-column findings cards */
+    .dual-cards {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1.25rem;
+    }
+    @media (max-width: 780px) {
+      .dual-cards { grid-template-columns: 1fr; }
+    }
+    .finding-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.3rem 1.4rem;
+      box-shadow: var(--shadow);
+    }
+    .finding-card h3 {
+      font-family: var(--serif);
+      font-size: 1.18rem;
+      margin: 0 0 0.5rem;
+      color: var(--ink);
+    }
+    .finding-card p {
+      font-size: 0.9rem;
+      color: var(--ink-soft);
+      margin: 0 0 0.65rem;
+    }
+    .finding-card p:last-child { margin-bottom: 0; }
+    .badge-inline {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.12rem 0.45rem;
+      border-radius: 6px;
+      margin-right: 0.25rem;
+    }
+    .badge-pos { background: #dcfce7; color: #166534; }
+    .badge-neg { background: #ffe4e6; color: #9f1239; }
+
+    /* BibTeX block */
+    .bibtex-card {
+      position: relative;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: var(--radius);
+      padding: 1.25rem 1.4rem;
+      box-shadow: var(--shadow);
+      overflow-x: auto;
+    }
+    .bibtex-card pre {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      line-height: 1.6;
+      white-space: pre;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 0.85rem;
+      right: 0.9rem;
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 0.4rem 0.85rem;
+      font-family: var(--sans);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .copy-btn:hover { background: var(--accent); border-color: var(--accent); }
+    .copy-btn.copied { background: #059669; border-color: #059669; }
+
+    /* Lightbox modal */
+    .lightbox {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.88);
+      padding: 1.5rem;
+      align-items: center;
+      justify-content: center;
+      cursor: zoom-out;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: 95vw;
+      max-height: 92vh;
+      border-radius: 8px;
+      background: #ffffff;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      padding: 2rem 1.25rem;
+      text-align: center;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+    footer a { color: var(--ink-soft); font-weight: 500; }
+    footer a:hover { color: var(--accent); }
+  </style>
+</head>
+<body>
+
+  <nav class="topbar" aria-label="Primary navigation">
+    <div class="topbar-inner">
+      <a href="#top" class="brand"><span class="brand-dot"></span> Zoom-JEPA</a>
+      <div class="nav-links">
+        <a href="#abstract">Abstract</a>
+        <a href="#rollouts">Rollouts</a>
+        <a href="#results">Benchmarks</a>
+        <a href="#figures">Figures</a>
+        <a href="#landscape">2026 Landscape</a>
+        <a href="#bibtex">BibTeX</a>
+        <a href="paper.html">HTML Paper</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="hero" id="top">
+    <div class="hero-inner">
+      <div class="kicker">Frozen Single-Level JEPA Planning · Zero Test-Time Graph · MIT License</div>
+      <h1 class="paper-title">Think Coarse, Act Fine: Graph-Free Recursive Quasimetric Flow Planning in Frozen JEPA World Models</h1>
+      <p class="paper-subtitle">
+        Frozen single-level JEPA encoders already see millimeter-to-decimeter physics. Adding 12.2M–12.7M frozen-latent planning weights (trained in 2.2–3.8 min) lifts flat LeWorldModel by +50.0 to +69.3 pp across five 2026 benchmarks with O(1) graph memory.
+      </p>
+      <div class="author-block">
+        <div class="author-name">Michael Jon Scott</div>
+        <div class="author-affil">
+          Independent Researcher &middot;
+          <a href="mailto:scomijo@gmail.com">scomijo@gmail.com</a> &middot;
+          <a href="https://x.com/neur0mancy" target="_blank" rel="noopener">X: @neur0mancy</a> &middot;
+          <a href="https://github.com/et0x/zoom-jepa" target="_blank" rel="noopener">github.com/et0x/zoom-jepa</a>
+        </div>
+      </div>
+      <div class="pill-row">
+        <a class="pill primary" href="paper.html">Read Full HTML Paper</a>
+        <a class="pill" href="Zoom_JEPA_Michael_Jon_Scott.pdf">Download PDF (21 pp)</a>
+        <a class="pill" href="https://github.com/et0x/zoom-jepa" target="_blank" rel="noopener">GitHub Code</a>
+        <a class="pill" href="#bibtex">BibTeX</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- 4 Key Highlight Cards -->
+    <section id="abstract">
+      <div class="highlights-grid">
+        <div class="stat-card">
+          <div class="stat-num">+50.0 to +69.3 pp</div>
+          <div class="stat-label">Frozen Level-1 Lift</div>
+          <div class="stat-sub">Consistent gains over flat LeWorldModel across all 5 benchmarks with 0 backbone weight updates.</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num">12.2M / 2.2–3.8 m</div>
+          <div class="stat-label">Lightweight &amp; Graph-Free</div>
+          <div class="stat-sub">12.15M–12.74M params trained strictly on cached latents in minutes; O(1) test-time graph memory.</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num">100% &amp; 80.0%</div>
+          <div class="stat-label">FourRoom &amp; 3D Cube</div>
+          <div class="stat-sub">Undefeated 150/150 on FourRoom Distractors; +46.7 to +68.0 pp over 402k-node ShortHops on OGBench-Cube.</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num">$61.20 Total</div>
+          <div class="stat-label">Fully Audited Compute</div>
+          <div class="stat-sub">Every main sweep, 48-run hardening sprint, 9-run exact-veto audit &amp; 38 live-verified citations on Modal A100s.</div>
+        </div>
+      </div>
+
+      <h2 class="sec-title">Plain-English Overview</h2>
+      <div class="abstract-box">
+        <p>
+          <strong>The puzzle:</strong> Single-level visual JEPA world models such as <em>LeWorldModel</em> succeed 79–82% of the time on short 25-step tasks, then collapse to 16–39% over 60–350 steps. Recent work either retrains multi-level visual hierarchies from raw pixels (<em>H-JEPA</em>) or searches 500k-node test-time replay graphs (<em>Short Hops, Long Plans</em>).
+        </p>
+        <p>
+          <strong>Our diagnosis:</strong> Probing frozen single-level LeWM checkpoints reveals sharp physical localization already inside the encoder—<strong>13.6 cm</strong> on 3D Visual AntMaze (sharper than H-JEPA-3's Level-3 at 22.6 cm), <strong>7.3 mm</strong> on 3D OGBench-Cube, and <strong>3.0 px</strong> on FourRoom Distractors. Flat JEPA planning breaks not because the visual encoder is blind, but because Euclidean latent distance saturates quickly and unrolling long trajectories compounds prediction drift.
+        </p>
+        <p>
+          <strong>Zoom-JEPA (Think Coarse, Act Fine):</strong> Leaving the single-level world model 100% frozen, we train two small latent-space networks on cached offline embeddings: (1) an exact-triangle-inequality asymmetric quasimetric <em>d<sub>&theta;</sub></em> with subadditive reverse leak (&epsilon;<sub>rev</sub> = 0.05) acting as a directional travel-time compass, and (2) a multimodal Conditional Flow Matching midpoint generator <em>p<sub>&psi;</sub></em> that proposes K=8 crisp detours around obstacles instead of averaging into walls. Paired with a self-calibrated lazy persistent bisection stack—and zero-retraining quasimetric local cost (QM-Cost) when distractors dominate—Zoom-JEPA beats reproduced 3- and 4-level H-JEPA on every multi-level simulated suite and crushes 402k-node replay graphs on combinatorial 3D manipulation.
+        </p>
+      </div>
+    </section>
+
+    <!-- Animated Rollout Gallery -->
+    <section id="rollouts">
+      <h2 class="sec-title">Real Closed-Loop Simulator Rollouts</h2>
+      <p class="sec-lead">
+        Side-by-side closed-loop rollouts running on identical frozen single-level LeWM checkpoints (plus official multi-level H-JEPA checkpoints). Click any animation to expand.
+      </p>
+      <div class="gif-grid">
+        <div class="media-card">
+          <div class="media-head">
+            <span class="media-title">Push-T (2D Contact Pushing)</span>
+            <span class="media-tag">Ep #1410 · h=75</span>
+          </div>
+          <img src="gifs/pusht_rollout.gif" alt="Push-T 4-panel rollout comparison" loading="lazy" data-zoom />
+          <div class="media-cap">
+            <span class="fail">Flat LeWM: FAIL (150 st)</span> &middot; ShortHops (50k graph): SOLVED (75 st) &middot; <span class="win">Zoom-JEPA v2 (0-Graph): SOLVED in 31 steps</span>.
+          </div>
+        </div>
+
+        <div class="media-card">
+          <div class="media-head">
+            <span class="media-title">Visual AntMaze (3D 8-DOF Locomotion)</span>
+            <span class="media-tag">Task #15 · 350 st</span>
+          </div>
+          <img src="gifs/antmaze_rollout.gif" alt="Visual AntMaze 4-panel rollout comparison" loading="lazy" data-zoom />
+          <div class="media-cap">
+            <span class="fail">Flat / ShortHops (500k graph) / H-JEPA-3: FAIL</span> &middot; <span class="win">Zoom-JEPA v3 (0-Graph): SOLVED in 291 steps</span> from 64&times;64 back-facing RGB.
+          </div>
+        </div>
+
+        <div class="media-card">
+          <div class="media-head">
+            <span class="media-title">OGBench-Cube (3D UR5e Manipulation)</span>
+            <span class="media-tag">Task #04 · 30 st</span>
+          </div>
+          <img src="gifs/cube_rollout.gif" alt="OGBench-Cube 4-panel rollout comparison" loading="lazy" data-zoom />
+          <div class="media-cap">
+            <span class="fail">Flat / ShortHops (402k graph): FAIL</span> &middot; H-JEPA-4: 14 st &middot; <span class="win">Zoom-JEPA v2 (0-Graph): SOLVED in 13 steps</span> via generative grasp-and-lift midpoints.
+          </div>
+        </div>
+
+        <div class="media-card">
+          <div class="media-head">
+            <span class="media-title">FourRoom Distractors (Teleporting Distractor)</span>
+            <span class="media-tag">Task #16 · 210 st</span>
+          </div>
+          <img src="gifs/fourroom_rollout.gif" alt="FourRoom Distractors 4-panel rollout comparison" loading="lazy" data-zoom />
+          <div class="media-cap">
+            <span class="fail">Flat / H-JEPA-3: FAIL</span> &middot; ShortHops (304k graph): 208 st &middot; <span class="win">Zoom-JEPA v2 QM-Cost (0-Graph): SOLVED in 98 steps</span>, ignoring the teleporting distractor.
+          </div>
+        </div>
+      </div>
+
+      <div class="media-card featured-center">
+        <div class="media-head">
+          <span class="media-title">TwoRoom (2D Saturated Doorway · sat = 0.879)</span>
+          <span class="media-tag">Ep #446 · h=75</span>
+        </div>
+        <img src="gifs/tworoom_rollout.gif" alt="TwoRoom 4-panel rollout comparison" loading="lazy" data-zoom />
+        <div class="media-cap">
+          <span class="fail">Flat LeWM: FAIL (150 st)</span> &middot; ShortHops (38k graph, veto OFF): SOLVED (68 st) &middot; <span class="win">Zoom-JEPA v2 (0-Graph): SOLVED in 82 steps</span> with offline random-pair scale calibration.
+        </div>
+      </div>
+    </section>
+
+    <!-- 5-Benchmark Hardened Table + Scientific Findings -->
+    <section id="results">
+      <h2 class="sec-title">Hardened 5-Benchmark Scoreboard</h2>
+      <p class="sec-lead">
+        All values match <code>paper/verified_facts.json</code> (schema <code>2.0-post-W6b-forensic-audit</code>). Both True Exact-Veto and No-Veto ShortHops arms are disclosed (stronger arm <strong>bolded</strong> per benchmark), and all 3-seed significance tests use strictly task-clustered (n=50) and 3-seed paired/Welch tests.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Benchmark (Protocol)</th>
+              <th>Flat LeWM (1-Lvl)</th>
+              <th>ShortHops (True Veto / No-Veto · Graph)</th>
+              <th>H-JEPA / HWM (Repro / Pub.)</th>
+              <th>Zoom-JEPA v2 (Frozen 1-Lvl · 0-Graph)</th>
+              <th>Key Verified Margins</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Push-T</strong><span class="sub-note">h=75, n=100, 2k eps</span></td>
+              <td class="num">16.0%</td>
+              <td class="num"><strong>58.0%</strong> True Veto <span class="sub-note">48.0% No-Veto (50k)</span></td>
+              <td>—</td>
+              <td class="num"><span class="best">67.3 &plusmn; 1.9%</span><span class="sub-note">Strict RH=5 (s42): 61.0%</span></td>
+              <td>+51.3 pp vs. Flat (<em>p</em>=2.53e-16)<span class="sub-note">+9.3 pp vs. True Veto (<em>p</em>=0.081)</span></td>
+            </tr>
+            <tr>
+              <td><strong>TwoRoom</strong><span class="sub-note">h=75, n=100, sat=0.88</span></td>
+              <td class="num">30.0%</td>
+              <td class="num"><strong>76.0%</strong><span class="sub-note">Veto OFF (38k)</span></td>
+              <td>—</td>
+              <td class="num"><span class="best">82.0 &plusmn; 1.7%</span><span class="sub-note">Zero-retrain v2 (s42): 83.0%</span></td>
+              <td>+52.0 pp vs. Flat (<em>p</em>=3.90e-19)<span class="sub-note">+6.0 pp vs. ShortHops (<em>p</em>=0.174)</span></td>
+            </tr>
+            <tr>
+              <td><strong>Visual AntMaze</strong><span class="sub-note">3-seed, 350 st, RH=2</span></td>
+              <td class="num">16.7 &plusmn; 1.8%</td>
+              <td class="num">79.3 &plusmn; 3.7% True Veto<span class="sub-note"><strong>87.3 &plusmn; 3.5%</strong> No-Veto (500k)</span></td>
+              <td class="num">H-JEPA-3: 67.3 &plusmn; 5.7%<span class="sub-note">Pub: 73.3 &plusmn; 3.5%</span></td>
+              <td class="num"><span class="best">86.0 &plusmn; 4.2%</span> (v2)<span class="sub-note"><strong>84.7 &plusmn; 1.8%</strong> (v3 stitched)</span></td>
+              <td>+18.7 pp vs. H-JEPA-3 repro (<em>p</em>=0.0011)<span class="sub-note">+6.7 pp True Veto; tie No-Veto (<em>p</em>=0.719)</span></td>
+            </tr>
+            <tr class="highlight-row">
+              <td><strong>OGBench-Cube</strong><span class="sub-note">3-seed, 30 st, bs=1</span></td>
+              <td class="num">23.3 &plusmn; 2.4% (RH2)<span class="sub-note">26.7 &plusmn; 1.8% (RH1)</span></td>
+              <td class="num"><span class="bad">5.3 &plusmn; 2.7%</span> True Veto<span class="sub-note"><strong>26.7 &plusmn; 3.5%</strong> No-Veto (402k)</span></td>
+              <td class="num">H-JEPA-4: 54.0% (RH2)<span class="sub-note">31.3% (RH1) &middot; Pub: 62.7%</span></td>
+              <td class="num"><span class="best">73.3 &plusmn; 2.7%</span> (RH2)<span class="sub-note"><span class="best">80.0 &plusmn; 3.1%</span> (RH1)</span></td>
+              <td><strong>+46.7 pp</strong> vs. No-Veto / <strong>+68.0 pp</strong> True Veto<span class="sub-note"><strong>+10.6 pp</strong> vs. Pub H-JEPA-4 (Welch <em>p</em>=0.042)</span></td>
+            </tr>
+            <tr class="highlight-row">
+              <td><strong>FourRoom Distractors</strong><span class="sub-note">3-seed, 210 st, d1</span></td>
+              <td class="num">38.7 &plusmn; 7.7% (L2)<span class="sub-note">98.0 &plusmn; 1.2% (QM)</span></td>
+              <td class="num"><strong>98.7 &plusmn; 1.3%</strong> True Veto<span class="sub-note">96.0 &plusmn; 2.0% No-Veto (304k)</span></td>
+              <td class="num">H-JEPA-3: 95.3% / 96.0%<span class="sub-note">HWM-3: 97.3% / 99.3%</span></td>
+              <td class="num"><span class="best">100.0 &plusmn; 0.0%</span> (QM)<span class="sub-note"><strong>98.7 &plusmn; 0.7%</strong> (L2)</span></td>
+              <td><strong>150/150</strong>; +4.7 pp &amp; &minus;46.4 st vs. H-JEPA-3<span class="sub-note">Ceiling tie vs. True Veto &amp; Pub HWM-3</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-footnote">Error bars denote 3-seed Standard Error (SE). Full per-seed splits (42/43/44), wall-clock budgets, and failure-case analyses appear in Appendices B and C of the paper.</p>
+
+      <div class="dual-cards" style="margin-top: 1.8rem;">
+        <div class="finding-card">
+          <h3>The QM-Cost Regime Law</h3>
+          <p>
+            <span class="badge-inline badge-pos">+59.3 pp Flat FourRoom</span>
+            <span class="badge-inline badge-neg">&minus;23.3 pp OGBench-Cube</span>
+          </p>
+          <p>
+            Reusing frozen <em>d<sub>&theta;</sub><sup>2</sup></em> inside local gradient MPC strips out unpredictable background motion—vaulting Flat LeWM on FourRoom Distractors from <strong>38.7% &rarr; 98.0%</strong> (89W/0L, <em>p</em>=1.04&times;10<sup>&minus;16</sup>) and perfecting Zoom-JEPA to <strong>100.0% (150/150)</strong>.
+          </p>
+          <p>
+            Yet on distractor-free precision tasks, block-quantized temporal invariance discards sub-block spatial gradients, degrading Cube by <strong>&minus;23.3 pp</strong> (RH=2) / <strong>&minus;20.7 pp</strong> (RH=1) and AntMaze by <strong>&minus;7.3 pp</strong>. Always use <em>d<sub>&theta;</sub></em> for global subgoals; activate QM-Cost inside local MPC only when distractors corrupt latent L2.
+          </p>
+        </div>
+
+        <div class="finding-card">
+          <h3>Two Hard-Won Methodological Safeguards</h3>
+          <p>
+            <span class="badge-inline badge-pos">+50.0 pp Zero-Retrain Calibration</span>
+            <span class="badge-inline badge-neg">91.3% False GD Vetoes on Cube</span>
+          </p>
+          <p>
+            <strong>Geodesic scale compression:</strong> Denser TwoRoom data shrank <em>d<sub>&theta;</sub></em>'s random-pair diameter (6.12 &rarr; 4.28), causing inverted data scaling (33% on 100% data &lt; 69% on 25%) until calibrating thresholds to 0.55&thinsp;d&#772;<sub>&theta;,rand</sub> vaulted the exact same checkpoint <strong>33% &rarr; 83%</strong>.
+          </p>
+          <p>
+            <strong>3-Way ShortHops Veto Audit:</strong> Fixing a flawed L2 proxy bug (+36.7 pp on AntMaze) and auditing True Exact Post-Solver Veto uncovered adversarial gradient-solver cost exploitation on 3D Cube (median cost 13.48 &lt;&lt; threshold 40.82 &rarr; <strong>91.3% false vetoes</strong>, collapsing Cube from 26.7% No-Veto to 5.3% True Veto), whereas True Veto genuinely helps on CEM Push-T (+10–12 pp) and wall-constrained FourRoom (+2.7 pp).
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Visual Walkthrough of All 6 Publication Figures -->
+    <section id="figures">
+      <h2 class="sec-title">Visual Walkthrough of All 6 Figures</h2>
+      <p class="sec-lead">
+        Every figure is generated programmatically from <code>results/</code> and cross-verified against <code>paper/verified_facts.json</code> via <code>python paper/make_figures.py</code>. Click any figure to zoom.
+      </p>
+
+      <div class="fig-stack">
+        <article class="fig-card">
+          <div class="fig-card-header">
+            <div><span class="fig-num">Figure 1</span><span class="fig-title">Method Overview: Think Coarse, Act Fine</span></div>
+            <span class="fig-zoom-hint">Click image to enlarge</span>
+          </div>
+          <div class="fig-img-wrap">
+            <img src="figures/fig1_method_overview.png" alt="Figure 1: Zoom-JEPA Method Overview" loading="lazy" data-zoom />
+          </div>
+          <div class="fig-caption">
+            <strong>(a)</strong> Lazy persistent bisection stack refines only the immediate leg until it fits the frozen local planner's horizon. <strong>(b)</strong> Multimodal Conditional Flow Matching proposes K=8 crisp detours ranked by exact-triangle-inequality asymmetric <em>d<sub>&theta;</sub></em>, avoiding MSE averaging into walls. <strong>(c)</strong> Zero-retraining QM-Cost filters out teleporting visual distractors inside local gradient MPC.
+          </div>
+        </article>
+
+        <article class="fig-card">
+          <div class="fig-card-header">
+            <div><span class="fig-num">Figure 2</span><span class="fig-title">Master 5-Benchmark Evaluation Sweep</span></div>
+            <span class="fig-zoom-hint">Click image to enlarge</span>
+          </div>
+          <div class="fig-img-wrap">
+            <img src="figures/fig2_five_benchmark_sweep.png" alt="Figure 2: Master 5-Benchmark Evaluation Sweep" loading="lazy" data-zoom />
+          </div>
+          <div class="fig-caption">
+            Complete comparison across Push-T (h=75), TwoRoom (h=75), Visual AntMaze, OGBench-Cube (strict RH=2 &amp; adaptive RH=1), and FourRoom Distractors. ShortHops bars plot each domain's <em>stronger valid variant</em>; diamonds mark published H-JEPA/HWM 3-seed means.
+          </div>
+        </article>
+
+        <article class="fig-card">
+          <div class="fig-card-header">
+            <div><span class="fig-num">Figure 3</span><span class="fig-title">Causal Mechanisms: Replan Parity &amp; 5-Benchmark Flow vs. MSE</span></div>
+            <span class="fig-zoom-hint">Click image to enlarge</span>
+          </div>
+          <div class="fig-img-wrap">
+            <img src="figures/fig3_causal_mechanisms.png" alt="Figure 3: Causal Mechanisms" loading="lazy" data-zoom />
+          </div>
+          <div class="fig-caption">
+            <strong>(a)</strong> Matching RH=1 replan frequency crashes 4-level H-JEPA-4 by &minus;22.7 pp (54.0% &rarr; 31.3%) while lifting Zoom-JEPA v2 to 80.0% (+48.7 pp margin). <strong>(b)</strong> Across all 5 benchmarks, multimodal Flow Matching outperforms deterministic MSE by +8.0 to +13.3 pp on every non-ceiling task.
+          </div>
+        </article>
+
+        <article class="fig-card">
+          <div class="fig-card-header">
+            <div><span class="fig-num">Figure 4</span><span class="fig-title">The QM-Cost Regime Law &amp; FourRoom 2&times;2 Factorial</span></div>
+            <span class="fig-zoom-hint">Click image to enlarge</span>
+          </div>
+          <div class="fig-img-wrap">
+            <img src="figures/fig4_qmcost_regime_law.png" alt="Figure 4: QM-Cost Regime Law" loading="lazy" data-zoom />
+          </div>
+          <div class="fig-caption">
+            <strong>(a)</strong> Complete 2&times;2 factorial on FourRoom Distractors ({Flat, Zoom} &times; {L2, QM-Cost}): QM-Cost lifts Flat LeWM +59.3 pp (38.7% &rarr; 98.0%) and brings Zoom-JEPA to 100.0% in 126.8 steps. <strong>(b)</strong> Cross-benchmark delta flips sharply negative on distractor-free precision tasks (&minus;7.3 pp AntMaze, &minus;20.7 / &minus;23.3 pp Cube).
+          </div>
+        </article>
+
+        <article class="fig-card">
+          <div class="fig-card-header">
+            <div><span class="fig-num">Figure 5</span><span class="fig-title">Two Methodological Audits: Scale Compression &amp; 3-Way ShortHops Veto</span></div>
+            <span class="fig-zoom-hint">Click image to enlarge</span>
+          </div>
+          <div class="fig-img-wrap">
+            <img src="figures/fig5_methodology_lessons.png" alt="Figure 5: Methodological Audits" loading="lazy" data-zoom />
+          </div>
+          <div class="fig-caption">
+            <strong>(a)</strong> Inverted data scaling on TwoRoom (33% on 100% data vs. 69% on 25%) cured by +50.0 pp with zero retraining via offline random-pair scale calibration. <strong>(b)</strong> 3-way ShortHops veto audit contrasting Proxy-L2, No-Veto, and True Exact Post-Solver Veto across the four non-saturated benchmarks (Table 6 covers all five, including TwoRoom with veto disabled).
+          </div>
+        </article>
+
+        <article class="fig-card">
+          <div class="fig-card-header">
+            <div><span class="fig-num">Figure 6</span><span class="fig-title">Qualitative Closed-Loop Rollout Strips Across Four Domains</span></div>
+            <span class="fig-zoom-hint">Click image to enlarge</span>
+          </div>
+          <div class="fig-img-wrap">
+            <img src="figures/fig6_qualitative_rollouts.png" alt="Figure 6: Qualitative Rollouts" loading="lazy" data-zoom />
+          </div>
+          <div class="fig-caption">
+            Initial state, target goal image, Flat LeWM final frame, and Zoom-JEPA final frame across Push-T (31 steps), Visual AntMaze (291 steps), OGBench-Cube (13 steps), and FourRoom Distractors (98 steps).
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Late-2026 Landscape Table -->
+    <section id="landscape">
+      <h2 class="sec-title">Late-2026 JEPA Planning Landscape</h2>
+      <p class="sec-lead">
+        Positioning Zoom-JEPA alongside concurrent 2026 methods on the three 3-to-4-level simulated H-JEPA / frozen LeWM suites. Published external rows preserve their authors' exact dispersion metrics (SE vs. SD) as literature context.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Method (Source / Regime)</th>
+              <th>Backbone</th>
+              <th>Graph Mem.</th>
+              <th>Visual AntMaze</th>
+              <th>OGBench-Cube</th>
+              <th>FourRoom Dist.</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Flat LeWM</strong> <span class="sub-note">Our 3-seed repro</span></td>
+              <td>Frozen 1-Lvl</td>
+              <td>O(1)</td>
+              <td class="num">16.7 &plusmn; 1.8% (SE)</td>
+              <td class="num">23.3 &plusmn; 2.4% (SE)</td>
+              <td class="num">38.7 &plusmn; 7.7% (SE)</td>
+            </tr>
+            <tr>
+              <td><strong>EKR on LeWM</strong> <span class="sub-note">Zhao et al., 2026 (pub.)</span></td>
+              <td>Frozen 1-Lvl (0-train)</td>
+              <td>O(1)</td>
+              <td class="num">30.0 &plusmn; 9.2% (SD)</td>
+              <td class="num">39.3 &plusmn; 7.6% (SD)</td>
+              <td class="num">62.7 &plusmn; 5.8% (SD)</td>
+            </tr>
+            <tr>
+              <td><strong>T2G on LeWM</strong> <span class="sub-note">Yu &amp; Ye, 2026 (pub.)</span></td>
+              <td>Frozen 1-Lvl (0.18M)</td>
+              <td>O(1)</td>
+              <td class="num">58.7 &plusmn; 2.4% (SE)</td>
+              <td class="num">63.3 &plusmn; 0.7% (SE)</td>
+              <td class="num">78.7–81.3 &plusmn; 2.9% (SE)</td>
+            </tr>
+            <tr>
+              <td><strong>ShortHops</strong> <span class="sub-note">Oved &amp; Wolf, 2026 (our 3-seed audit)</span></td>
+              <td>Frozen 1-Lvl (0-train)</td>
+              <td>O(N) (304k–500k)</td>
+              <td class="num"><strong>87.3 &plusmn; 3.5%</strong> No-Veto<span class="sub-note">79.3 &plusmn; 3.7% True Veto</span></td>
+              <td class="num">26.7 &plusmn; 3.5% No-Veto<span class="sub-note">5.3 &plusmn; 2.7% True Veto</span></td>
+              <td class="num"><strong>98.7 &plusmn; 1.3%</strong> True Veto</td>
+            </tr>
+            <tr>
+              <td><strong>H-JEPA</strong> <span class="sub-note">Zhang et al., 2026a (pub.)</span></td>
+              <td>Retrained 3–4 Lvl</td>
+              <td>O(1)</td>
+              <td class="num">73.3 &plusmn; 3.5% (L3, SE)</td>
+              <td class="num">62.7 &plusmn; 2.4% (L4, SE)</td>
+              <td class="num">96.0 &plusmn; 1.1% (L3, SE)</td>
+            </tr>
+            <tr>
+              <td><strong>WARP-JEPA</strong> <span class="sub-note">Li et al., 2026 (pub.)</span></td>
+              <td>Frozen <strong>Multi-Lvl</strong> H-JEPA</td>
+              <td>O(1)</td>
+              <td class="num">80.7% (L3) / <strong>88.7%</strong> (L4)</td>
+              <td class="num"><strong>80.7 &plusmn; 2.9%</strong> (L2, SE)</td>
+              <td class="num"><strong>100.0 &plusmn; 0.0%</strong> (L2/L3)</td>
+            </tr>
+            <tr class="highlight-row">
+              <td><strong>Zoom-JEPA (Ours)</strong> <span class="sub-note">3-seed · action-free add-on</span></td>
+              <td><strong>Frozen 1-Lvl</strong> (12.2–12.7M)</td>
+              <td><strong>O(1)</strong></td>
+              <td class="num"><span class="best">86.0 &plusmn; 4.2%</span> (v2)<span class="sub-note"><strong>84.7 &plusmn; 1.8%</strong> (v3)</span></td>
+              <td class="num"><span class="best">73.3 &plusmn; 2.7%</span> (RH2)<span class="sub-note"><span class="best">80.0 &plusmn; 3.1%</span> (RH1)</span></td>
+              <td class="num"><span class="best">100.0 &plusmn; 0.0%</span> (QM)<span class="sub-note"><strong>98.7 &plusmn; 0.7%</strong> (L2)</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-footnote">Concurrent short-horizon retrained systems (INTACT, Fast-JEPA, Flow-JEPA, Drift-JEPA) and subgoal planners evaluated on other suites (SAGE, FF-JEPA) are reviewed in Section 8 of the full paper.</p>
+    </section>
+
+    <!-- BibTeX -->
+    <section id="bibtex">
+      <h2 class="sec-title">Citation (BibTeX)</h2>
+      <p class="sec-lead">If Zoom-JEPA, the QM-Cost Regime Law, or our 3-way ShortHops veto audit helps your research, please cite:</p>
+      <div class="bibtex-card">
+        <button class="copy-btn" id="copyBibBtn" type="button">Copy BibTeX</button>
+        <pre id="bibtexText">@article{scott2026zoomjepa,
+  title   = {Think Coarse, Act Fine: Graph-Free Recursive Quasimetric Flow Planning in Frozen {JEPA} World Models},
+  author  = {Scott, Michael Jon},
+  year    = {2026},
+  url     = {https://et0x.github.io/zoom-jepa/},
+  note    = {Code and auditable results: https://github.com/et0x/zoom-jepa}
+}</pre>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <p style="margin: 0 0 0.45rem;">
+      <strong>Acknowledgments:</strong> Built on open checkpoints, datasets, and evaluation suites from
+      <a href="https://arxiv.org/abs/2603.19312" target="_blank" rel="noopener">LeWorldModel</a>,
+      <a href="https://arxiv.org/abs/2610.06805" target="_blank" rel="noopener">H-JEPA</a>,
+      <a href="https://arxiv.org/abs/2604.03208" target="_blank" rel="noopener">HWM</a>,
+      <a href="https://arxiv.org/abs/2612.11606" target="_blank" rel="noopener">Short Hops, Long Plans</a>, and
+      <a href="https://arxiv.org/abs/2605.21800" target="_blank" rel="noopener">stable-worldmodel</a>.
+    </p>
+    <p style="margin: 0;">
+      &copy; 2026 Michael Jon Scott &middot; MIT License &middot;
+      <a href="mailto:scomijo@gmail.com">scomijo@gmail.com</a> &middot;
+      <a href="https://x.com/neur0mancy" target="_blank" rel="noopener">@neur0mancy</a> &middot;
+      <a href="https://github.com/et0x/zoom-jepa" target="_blank" rel="noopener">GitHub</a>
+    </p>
+  </footer>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Enlarged media view">
+    <img id="lightboxImg" src="" alt="" />
+  </div>
+
+  <script>
+    // Copy-to-clipboard BibTeX button
+    const copyBtn = document.getElementById("copyBibBtn");
+    const bibText = document.getElementById("bibtexText").textContent;
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(bibText);
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = bibText;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      copyBtn.textContent = "Copied!";
+      copyBtn.classList.add("copied");
+      setTimeout(() => {
+        copyBtn.textContent = "Copy BibTeX";
+        copyBtn.classList.remove("copied");
+      }, 1800);
+    });
+
+    // Click-to-zoom lightbox for figures and GIFs
+    const lightbox = document.getElementById("lightbox");
+    const lightboxImg = document.getElementById("lightboxImg");
+    document.querySelectorAll("img[data-zoom]").forEach((img) => {
+      img.addEventListener("click", () => {
+        lightboxImg.src = img.src;
+        lightboxImg.alt = img.alt;
+        lightbox.classList.add("open");
+      });
+    });
+    lightbox.addEventListener("click", () => lightbox.classList.remove("open"));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") lightbox.classList.remove("open");
+    });
+  </script>
+</body>
+</html>

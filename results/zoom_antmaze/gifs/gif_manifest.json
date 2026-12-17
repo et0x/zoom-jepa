@@ -1,0 +1,138 @@
+{
+  "seed": 42,
+  "task_indices": [
+    2,
+    5,
+    15,
+    23,
+    10
+  ],
+  "wall_s": 777.88,
+  "gifs": [
+    {
+      "task_idx": 2,
+      "gif_name": "antmaze_task02_4panel.gif",
+      "final_png_name": "antmaze_task02_4panel_final.png",
+      "n_frames": 132,
+      "gif_mid_pixel_diff": 5.71,
+      "outcomes": {
+        "Flat LeWM (H=23)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "ShortHops (500k Graph)": {
+          "solved": true,
+          "solved_step": 273
+        },
+        "H-JEPA-3 (3-Level)": {
+          "solved": true,
+          "solved_step": 231
+        },
+        "Zoom-JEPA v3 (Ours, 0-Graph)": {
+          "solved": true,
+          "solved_step": 203
+        }
+      }
+    },
+    {
+      "task_idx": 5,
+      "gif_name": "antmaze_task05_4panel.gif",
+      "final_png_name": "antmaze_task05_4panel_final.png",
+      "n_frames": 132,
+      "gif_mid_pixel_diff": 6.71,
+      "outcomes": {
+        "Flat LeWM (H=23)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "ShortHops (500k Graph)": {
+          "solved": true,
+          "solved_step": 293
+        },
+        "H-JEPA-3 (3-Level)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "Zoom-JEPA v3 (Ours, 0-Graph)": {
+          "solved": true,
+          "solved_step": 233
+        }
+      }
+    },
+    {
+      "task_idx": 15,
+      "gif_name": "antmaze_task15_4panel.gif",
+      "final_png_name": "antmaze_task15_4panel_final.png",
+      "n_frames": 132,
+      "gif_mid_pixel_diff": 3.77,
+      "outcomes": {
+        "Flat LeWM (H=23)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "ShortHops (500k Graph)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "H-JEPA-3 (3-Level)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "Zoom-JEPA v3 (Ours, 0-Graph)": {
+          "solved": true,
+          "solved_step": 291
+        }
+      }
+    },
+    {
+      "task_idx": 23,
+      "gif_name": "antmaze_task23_4panel.gif",
+      "final_png_name": "antmaze_task23_4panel_final.png",
+      "n_frames": 132,
+      "gif_mid_pixel_diff": 5.2,
+      "outcomes": {
+        "Flat LeWM (H=23)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "ShortHops (500k Graph)": {
+          "solved": true,
+          "solved_step": 296
+        },
+        "H-JEPA-3 (3-Level)": {
+          "solved": true,
+          "solved_step": 249
+        },
+        "Zoom-JEPA v3 (Ours, 0-Graph)": {
+          "solved": true,
+          "solved_step": 192
+        }
+      }
+    },
+    {
+      "task_idx": 10,
+      "gif_name": "antmaze_task10_4panel.gif",
+      "final_png_name": "antmaze_task10_4panel_final.png",
+      "n_frames": 132,
+      "gif_mid_pixel_diff": 3.2,
+      "outcomes": {
+        "Flat LeWM (H=23)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "ShortHops (500k Graph)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "H-JEPA-3 (3-Level)": {
+          "solved": true,
+          "solved_step": 244
+        },
+        "Zoom-JEPA v3 (Ours, 0-Graph)": {
+          "solved": true,
+          "solved_step": 179
+        }
+      }
+    }
+  ]
+}

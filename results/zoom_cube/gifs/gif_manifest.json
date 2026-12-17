@@ -1,0 +1,138 @@
+{
+  "seed": 42,
+  "task_indices": [
+    1,
+    4,
+    6,
+    15,
+    0
+  ],
+  "wall_s": 196.01,
+  "gifs": [
+    {
+      "task_idx": 1,
+      "gif_name": "cube_task01_4panel.gif",
+      "final_png_name": "cube_task01_4panel_final.png",
+      "n_frames": 43,
+      "gif_mid_pixel_diff": 3.02,
+      "outcomes": {
+        "Flat LeWM (H=4)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "ShortHops (Directed Graph)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "H-JEPA-4 (4-Level)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "Zoom-JEPA v2 (Ours, 0-Graph)": {
+          "solved": false,
+          "solved_step": null
+        }
+      }
+    },
+    {
+      "task_idx": 4,
+      "gif_name": "cube_task04_4panel.gif",
+      "final_png_name": "cube_task04_4panel_final.png",
+      "n_frames": 43,
+      "gif_mid_pixel_diff": 4.28,
+      "outcomes": {
+        "Flat LeWM (H=4)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "ShortHops (Directed Graph)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "H-JEPA-4 (4-Level)": {
+          "solved": true,
+          "solved_step": 14
+        },
+        "Zoom-JEPA v2 (Ours, 0-Graph)": {
+          "solved": true,
+          "solved_step": 13
+        }
+      }
+    },
+    {
+      "task_idx": 6,
+      "gif_name": "cube_task06_4panel.gif",
+      "final_png_name": "cube_task06_4panel_final.png",
+      "n_frames": 43,
+      "gif_mid_pixel_diff": 5.13,
+      "outcomes": {
+        "Flat LeWM (H=4)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "ShortHops (Directed Graph)": {
+          "solved": true,
+          "solved_step": 22
+        },
+        "H-JEPA-4 (4-Level)": {
+          "solved": true,
+          "solved_step": 13
+        },
+        "Zoom-JEPA v2 (Ours, 0-Graph)": {
+          "solved": true,
+          "solved_step": 14
+        }
+      }
+    },
+    {
+      "task_idx": 15,
+      "gif_name": "cube_task15_4panel.gif",
+      "final_png_name": "cube_task15_4panel_final.png",
+      "n_frames": 43,
+      "gif_mid_pixel_diff": 4.67,
+      "outcomes": {
+        "Flat LeWM (H=4)": {
+          "solved": true,
+          "solved_step": 20
+        },
+        "ShortHops (Directed Graph)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "H-JEPA-4 (4-Level)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "Zoom-JEPA v2 (Ours, 0-Graph)": {
+          "solved": true,
+          "solved_step": 15
+        }
+      }
+    },
+    {
+      "task_idx": 0,
+      "gif_name": "cube_task00_4panel.gif",
+      "final_png_name": "cube_task00_4panel_final.png",
+      "n_frames": 43,
+      "gif_mid_pixel_diff": 2.53,
+      "outcomes": {
+        "Flat LeWM (H=4)": {
+          "solved": false,
+          "solved_step": null
+        },
+        "ShortHops (Directed Graph)": {
+          "solved": true,
+          "solved_step": 24
+        },
+        "H-JEPA-4 (4-Level)": {
+          "solved": true,
+          "solved_step": 26
+        },
+        "Zoom-JEPA v2 (Ours, 0-Graph)": {
+          "solved": false,
+          "solved_step": null
+        }
+      }
+    }
+  ]
+}
