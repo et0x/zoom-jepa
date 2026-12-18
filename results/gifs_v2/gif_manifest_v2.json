@@ -1,0 +1,113 @@
+{
+  "pusht": {
+    "canonical_gif": "results/gifs_v2/pusht_rollout.gif",
+    "canonical_final_png": "results/gifs_v2/pusht_rollout_final.png",
+    "size_mb": 0.65,
+    "wall_s": 32.99,
+    "ep_id": 1410,
+    "start_step": 36,
+    "outcomes": {
+      "Flat LeWM + CEM": false,
+      "ShortHops (k=8, 4k)": true,
+      "Zoom-JEPA v2 (4k)": true
+    },
+    "steps_used": {
+      "Flat LeWM + CEM": 150,
+      "ShortHops (k=8, 4k)": 50,
+      "Zoom-JEPA v2 (4k)": 60
+    }
+  },
+  "tworoom": {
+    "canonical_gif": "results/gifs_v2/tworoom_rollout.gif",
+    "canonical_final_png": "results/gifs_v2/tworoom_rollout_final.png",
+    "size_mb": 0.96,
+    "wall_s": 24.53,
+    "ep_id": 446,
+    "start_step": 2,
+    "outcomes": {
+      "Flat LeWM + CEM": false,
+      "ShortHops (k=8, 4k)": true,
+      "Zoom-JEPA v2 (4k)": true
+    },
+    "steps_used": {
+      "Flat LeWM + CEM": 150,
+      "ShortHops (k=8, 4k)": 73,
+      "Zoom-JEPA v2 (4k)": 121
+    }
+  },
+  "antmaze": {
+    "canonical_gif": "results/gifs_v2/antmaze_rollout.gif",
+    "canonical_final_png": "results/gifs_v2/antmaze_rollout_final.png",
+    "size_mb": 3.2,
+    "wall_s": 524.33,
+    "task_idx": 15,
+    "outcomes": {
+      "Flat LeWM (H=23)": {
+        "solved": false,
+        "solved_step": null
+      },
+      "ShortHops-Adapt (k=8, 500k)": {
+        "solved": true,
+        "solved_step": 303
+      },
+      "H-JEPA-3 (3-Level)": {
+        "solved": false,
+        "solved_step": null
+      },
+      "Zoom-JEPA v3 (0-Graph)": {
+        "solved": true,
+        "solved_step": 261
+      }
+    }
+  },
+  "cube": {
+    "canonical_gif": "results/gifs_v2/cube_rollout.gif",
+    "canonical_final_png": "results/gifs_v2/cube_rollout_final.png",
+    "size_mb": 1.16,
+    "wall_s": 41.37,
+    "task_idx": 4,
+    "outcomes": {
+      "Flat LeWM (H=4)": {
+        "solved": false,
+        "solved_step": null
+      },
+      "ShortHops-Adapt (k=8, 402k)": {
+        "solved": false,
+        "solved_step": null
+      },
+      "H-JEPA-4 (4-Level)": {
+        "solved": false,
+        "solved_step": null
+      },
+      "Zoom-JEPA v2 (0-Graph)": {
+        "solved": true,
+        "solved_step": 14
+      }
+    }
+  },
+  "fourroom": {
+    "canonical_gif": "results/gifs_v2/fourroom_rollout.gif",
+    "canonical_final_png": "results/gifs_v2/fourroom_rollout_final.png",
+    "size_mb": 1.23,
+    "wall_s": 265.42,
+    "task_idx": 16,
+    "outcomes": {
+      "Flat LeWM (H=23)": {
+        "solved": false,
+        "solved_step": null
+      },
+      "ShortHops-Adapt (k=8, 304k)": {
+        "solved": true,
+        "solved_step": 79
+      },
+      "H-JEPA-3 (3-Level)": {
+        "solved": true,
+        "solved_step": 150
+      },
+      "Zoom-JEPA v2 QM (0-Graph)": {
+        "solved": true,
+        "solved_step": 127
+      }
+    }
+  }
+}

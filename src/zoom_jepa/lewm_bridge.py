@@ -300,6 +300,265 @@ def encode_and_cache_lewm_latents(
     return summary
 
 
+def select_extra_disjoint_episodes(
+    all_ep_ids: np.ndarray,
+    ep_lens: np.ndarray,
+    *,
+    existing_train_eps: set[int],
+    orig_test_eps: set[int],
+    extra_exclude_eps: set[int] | None = None,
+    max_train_eps: int = 4000,
+    min_train_len: int = 15,
+    seed: int = 4042,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Select additional positional indices + episode IDs extending `existing_train_eps` up to `max_train_eps`.
+
+    Strictly enforces zero overlap with `existing_train_eps`, `orig_test_eps`, and `extra_exclude_eps`
+    (e.g., TwoRoom's unseen `split_seed=1337` held-out confirmation split).
+    """
+    extra_excl = set(int(e) for e in (extra_exclude_eps or set()))
+    orig_tr = set(int(e) for e in existing_train_eps)
+    orig_te = set(int(e) for e in orig_test_eps)
+    assert orig_tr.isdisjoint(orig_te), "LEAKAGE: existing_train_eps overlaps orig_test_eps!"
+    assert orig_tr.isdisjoint(extra_excl), "LEAKAGE: existing_train_eps overlaps extra_exclude_eps!"
+    assert orig_te.isdisjoint(extra_excl), "LEAKAGE: orig_test_eps overlaps extra_exclude_eps!"
+
+    excluded = orig_tr | orig_te | extra_excl
+    need = max(0, int(max_train_eps) - len(orig_tr))
+    if need == 0:
+        return np.array([], dtype=np.int64), np.array([], dtype=np.int64)
+
+    cand_pos = np.array(
+        [
+            p
+            for p, (eid, L) in enumerate(zip(all_ep_ids.tolist(), ep_lens.tolist()))
+            if int(L) >= int(min_train_len) and int(eid) not in excluded
+        ],
+        dtype=np.int64,
+    )
+    rng = np.random.default_rng(int(seed))
+    if len(cand_pos) > need:
+        picked_pos = np.sort(rng.choice(cand_pos, size=need, replace=False)).astype(np.int64)
+    else:
+        picked_pos = cand_pos
+    picked_ids = np.asarray(all_ep_ids[picked_pos], dtype=np.int64)
+
+    picked_set = set(picked_ids.tolist())
+    assert len(picked_set) == len(picked_ids), "Duplicate episode IDs in extra selection!"
+    assert picked_set.isdisjoint(orig_tr), "LEAKAGE: extra overlaps existing_train_eps!"
+    assert picked_set.isdisjoint(orig_te), "LEAKAGE: extra overlaps orig_test_eps!"
+    assert picked_set.isdisjoint(extra_excl), "LEAKAGE: extra overlaps extra_exclude_eps!"
+    return picked_pos, picked_ids
+
+
+@torch.no_grad()
+def encode_and_cache_lewm_latents_4k(
+    env_key: str,
+    datasets_root: str | Path,
+    ckpts_root: str | Path,
+    *,
+    max_train_eps: int = 4000,
+    extra_exclude_eps: list[int] | None = None,
+    split_seed: int = 42,
+    action_block: int = 5,
+    batch_size: int = 512,
+    out_filename: str | None = None,
+    device: str = "cuda",
+) -> dict[str, Any]:
+    """Extend the cached 2k official LeWM latents to `max_train_eps` (4,000) into a NEW `.pt` file.
+
+    Preserves the existing 2k cache untouched (`2k ⊂ 4k` nested scaling!) and strictly enforces
+    zero overlap with BOTH original `split_seed=42` test episodes AND `extra_exclude_eps`
+    (such as TwoRoom's unseen `split_seed=1337` held-out episodes).
+    """
+    import shutil
+
+    t0 = time.perf_counter()
+    spec = ENV_CONFIGS[env_key]
+    ds_root = Path(datasets_root)
+    h5_vol_path = ds_root / spec["h5_name"]
+    base_cache_path = ds_root / f"{env_key}_lewm_latents.pt"
+    out_name = out_filename or f"lewm_{env_key}_latents_4k.pt"
+    out_path = ds_root / out_name
+    assert out_path.resolve() != base_cache_path.resolve(), "Refusing to overwrite existing 2k latents cache!"
+
+    base = torch.load(base_cache_path, map_location="cpu", weights_only=False)
+    orig_train_eps = np.asarray(base["train_eps"], dtype=np.int64)
+    orig_test_eps = np.asarray(base["test_eps"], dtype=np.int64)
+    extra_excl_set = set(int(e) for e in (extra_exclude_eps or []))
+
+    # Copy HDF5 to local ephemeral NVMe (/tmp) when space permits for 5-10x faster reads
+    tmp_h5: Path | None = None
+    copy_nvme_s = 0.0
+    h5_read_path = h5_vol_path
+    try:
+        h5_size = h5_vol_path.stat().st_size
+        tmp_free = shutil.disk_usage("/tmp").free
+        if tmp_free > h5_size + 5 * (1024**3):
+            t_cp = time.perf_counter()
+            tmp_h5 = Path("/tmp") / f"enc4k_{env_key}_{int(t0)}.h5"
+            print(f"[encode4k:{env_key}] Staging {h5_size/1e9:.2f} GB HDF5 to local NVMe {tmp_h5}...", flush=True)
+            shutil.copyfile(h5_vol_path, tmp_h5)
+            copy_nvme_s = round(time.perf_counter() - t_cp, 2)
+            h5_read_path = tmp_h5
+            print(f"[encode4k:{env_key}] NVMe stage done in {copy_nvme_s}s.", flush=True)
+    except Exception as exc:
+        print(f"[encode4k:{env_key}] NVMe stage skipped ({exc}); reading directly from volume.", flush=True)
+        h5_read_path = h5_vol_path
+
+    try:
+        model = load_official_lewm(env_key, ckpts_root, device=device)
+        mean = torch.tensor([0.485, 0.456, 0.406], device=device, dtype=torch.float32).reshape(1, 3, 1, 1)
+        std = torch.tensor([0.229, 0.224, 0.225], device=device, dtype=torch.float32).reshape(1, 3, 1, 1)
+
+        with h5py.File(h5_read_path, "r") as f:
+            ep_lens = f["ep_len"][:].astype(np.int64)
+            ep_offsets = f["ep_offset"][:].astype(np.int64)
+            ep_col_all = f[spec["ep_col"]][:].astype(np.int64)
+            all_ep_ids = ep_col_all[ep_offsets]
+            pix_ds = f["pixels"]
+
+            extra_pos, extra_eps = select_extra_disjoint_episodes(
+                all_ep_ids,
+                ep_lens,
+                existing_train_eps=set(orig_train_eps.tolist()),
+                orig_test_eps=set(orig_test_eps.tolist()),
+                extra_exclude_eps=extra_excl_set,
+                max_train_eps=max_train_eps,
+                min_train_len=15,
+                seed=int(split_seed) + 4000,
+            )
+            print(
+                f"[encode4k:{env_key}] Total HDF5 eps={len(all_ep_ids)} | cached_2k={len(orig_train_eps)} | "
+                f"encoding +{len(extra_eps)} new disjoint eps (excluded orig_test={len(orig_test_eps)}, "
+                f"extra_test={len(extra_excl_set)})...",
+                flush=True,
+            )
+
+            z_chunks: list[torch.Tensor] = []
+            ep_ids_out: list[np.ndarray] = []
+            blk_out: list[np.ndarray] = []
+            raw_out: list[np.ndarray] = []
+            buf_imgs: list[np.ndarray] = []
+            buf_count = 0
+
+            def _flush_buf() -> None:
+                nonlocal buf_imgs, buf_count
+                if not buf_imgs:
+                    return
+                batch_np = np.concatenate(buf_imgs, axis=0)
+                for s in range(0, len(batch_np), batch_size):
+                    e = min(len(batch_np), s + batch_size)
+                    px = torch.from_numpy(batch_np[s:e]).to(device=device, non_blocking=True)
+                    px = px.permute(0, 3, 1, 2).float().div_(255.0)
+                    px = (px - mean) / std
+                    out = model.encode({"pixels": px.unsqueeze(1)})["emb"][:, 0]
+                    z_chunks.append(out.cpu().half())
+                buf_imgs = []
+                buf_count = 0
+
+            for idx_i, (p, ep_id) in enumerate(zip(extra_pos.tolist(), extra_eps.tolist())):
+                off = int(ep_offsets[p])
+                L = int(ep_lens[p])
+                ep_px = pix_ds[off : off + L : action_block]
+                n_blk = int(ep_px.shape[0])
+                buf_imgs.append(ep_px)
+                buf_count += n_blk
+                ep_ids_out.append(np.full(n_blk, ep_id, dtype=np.int64))
+                blk_out.append(np.arange(n_blk, dtype=np.int64))
+                raw_out.append(np.arange(0, L, action_block, dtype=np.int64)[:n_blk])
+                if buf_count >= batch_size * 4:
+                    _flush_buf()
+                if (idx_i + 1) % 500 == 0:
+                    print(f"  [encode4k:{env_key}] {idx_i + 1}/{len(extra_eps)} new eps ({time.perf_counter()-t0:.1f}s)", flush=True)
+            _flush_buf()
+    finally:
+        if tmp_h5 is not None and tmp_h5.exists():
+            try:
+                tmp_h5.unlink()
+            except Exception:
+                pass
+
+    if z_chunks:
+        z_new = torch.cat(z_chunks, dim=0)
+        ep_new = np.concatenate(ep_ids_out, axis=0)
+        blk_new = np.concatenate(blk_out, axis=0)
+        raw_new = np.concatenate(raw_out, axis=0)
+        z_tr = torch.cat([base["z_train"], z_new], dim=0)
+        ep_tr = np.concatenate([np.asarray(base["ep_train"], dtype=np.int64), ep_new], axis=0)
+        blk_tr = np.concatenate([np.asarray(base["step_train"], dtype=np.int64), blk_new], axis=0)
+        raw_tr = np.concatenate([np.asarray(base["raw_step_train"], dtype=np.int64), raw_new], axis=0)
+        train_eps_4k = np.sort(np.concatenate([orig_train_eps, extra_eps], axis=0)).astype(np.int64)
+    else:
+        z_tr = base["z_train"]
+        ep_tr = np.asarray(base["ep_train"], dtype=np.int64)
+        blk_tr = np.asarray(base["step_train"], dtype=np.int64)
+        raw_tr = np.asarray(base["raw_step_train"], dtype=np.int64)
+        train_eps_4k = orig_train_eps.copy()
+
+    # Final hard zero-leakage assertions!
+    tr_set = set(train_eps_4k.tolist())
+    assert len(tr_set) == len(train_eps_4k), "Duplicate episode IDs in train_eps_4k!"
+    assert tr_set == set(np.unique(ep_tr).tolist()), "Mismatch between train_eps_4k and ep_train!"
+    assert tr_set.isdisjoint(set(orig_test_eps.tolist())), "LEAKAGE: train_eps_4k overlaps orig_test_eps!"
+    assert tr_set.isdisjoint(extra_excl_set), "LEAKAGE: train_eps_4k overlaps extra_exclude_eps!"
+
+    z_tr_f = z_tr.float().numpy()
+    same_next = (ep_tr[:-1] == ep_tr[1:]) & (blk_tr[1:] == blk_tr[:-1] + 1)
+    c_src = np.nonzero(same_next)[0]
+    d1 = float(np.median(np.linalg.norm(z_tr_f[c_src + 1] - z_tr_f[c_src], axis=-1)))
+    rng = np.random.default_rng(42)
+    ra = rng.integers(0, len(z_tr_f), size=8192)
+    rb = rng.integers(0, len(z_tr_f), size=8192)
+    d_rand = float(np.median(np.linalg.norm(z_tr_f[ra] - z_tr_f[rb], axis=-1)))
+    sat_ratio = d1 / max(d_rand, 1e-6)
+
+    payload = {
+        "env_key": env_key,
+        "split_seed": int(split_seed),
+        "action_block": int(action_block),
+        "train_eps": train_eps_4k,
+        "test_eps": orig_test_eps,
+        "excluded_extra_test_eps": np.array(sorted(extra_excl_set), dtype=np.int64),
+        "nested_from_2k_eps": orig_train_eps,
+        "z_train": z_tr,
+        "ep_train": ep_tr,
+        "step_train": blk_tr,
+        "raw_step_train": raw_tr,
+        "z_test": base["z_test"],
+        "ep_test": base["ep_test"],
+        "step_test": base["step_test"],
+        "raw_step_test": base["raw_step_test"],
+        "d1": d1,
+        "d_rand": d_rand,
+        "sat_ratio": sat_ratio,
+    }
+    torch.save(payload, out_path)
+    wall_s = round(time.perf_counter() - t0, 2)
+    summary = {
+        "env_key": env_key,
+        "cache_path": str(out_path),
+        "cache_mb": round(out_path.stat().st_size / 1e6, 2),
+        "n_train_eps": int(len(train_eps_4k)),
+        "n_new_encoded_eps": int(len(extra_eps)),
+        "n_test_eps": int(len(orig_test_eps)),
+        "n_extra_excluded_test_eps": int(len(extra_excl_set)),
+        "disjoint_from_orig_test_verified": True,
+        "disjoint_from_extra_test_verified": True,
+        "n_train_blocks": int(len(z_tr)),
+        "n_test_blocks": int(len(base["z_test"])),
+        "latent_dim": int(z_tr.shape[-1]),
+        "d1": round(d1, 4),
+        "d_rand": round(d_rand, 4),
+        "sat_ratio": round(sat_ratio, 4),
+        "veto_allowed_pat006": bool(sat_ratio < 0.5),
+        "copy_nvme_s": copy_nvme_s,
+        "wall_s": wall_s,
+    }
+    print(f"[encode4k:{env_key}] DONE {json.dumps(summary)}", flush=True)
+    return summary
+
+
 def make_hierarchical_policy(
     *,
     lewm_model: torch.nn.Module,

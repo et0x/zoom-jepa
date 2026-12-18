@@ -182,6 +182,14 @@ def _load_font(size: int) -> ImageFont.ImageFont:
     return ImageFont.load_default()
 
 
+def _fit_font_2d(draw: ImageDraw.ImageDraw, text: str, max_width: float, start_size: int = 13, min_size: int = 9) -> ImageFont.ImageFont:
+    for sz in range(int(start_size), int(min_size) - 1, -1):
+        fnt = _load_font(sz)
+        if draw.textlength(text, font=fnt) <= max_width:
+            return fnt
+    return _load_font(min_size)
+
+
 def _compose_side_by_side_gif(
     *,
     env_label: str,
@@ -267,7 +275,9 @@ def _compose_side_by_side_gif(
                 hdr_bg = (22, 92, 52) if solved else (120, 32, 36)
             draw.rectangle([px, y_hdr + 4, px + W_TILE, y_img - 2], fill=hdr_bg)
             badge = " [PASS]" if (finished_now and solved) else (" [FAIL]" if finished_now else "")
-            draw.text((px + 8, y_hdr + 11), f"{p['title']}{badge}", fill=(245, 248, 252), font=font_hdr)
+            hdr_txt = f"{p['title']}{badge}"
+            hdr_fnt = _fit_font_2d(draw, hdr_txt, W_TILE - 12, start_size=13, min_size=9)
+            draw.text((px + 6, y_hdr + 11), hdr_txt, fill=(245, 248, 252), font=hdr_fnt)
 
             # Frame image
             canvas.paste(Image.fromarray(p_frames[t_clamped]), (px, y_img))
@@ -318,8 +328,9 @@ def render_env_comparison_gifs(
     ckpts_root: str | Path,
     out_root: str | Path,
     seed: int = 42,
+    use_4k: bool = False,
 ) -> dict[str, Any]:
-    """Roll out `Flat_LeWM_CEM`, `ShortHops_PAT006`, and `Zoom-JEPA v2` on exact paired 75-step episodes and compose GIFs."""
+    """Roll out `Flat_LeWM_CEM`, `ShortHops` (re-impl., k=8), and `Zoom-JEPA v2` on exact paired 75-step episodes and compose GIFs."""
     import stable_worldmodel as swm
 
     t0 = time.perf_counter()
@@ -327,48 +338,60 @@ def render_env_comparison_gifs(
     spec = ENV_CONFIGS[env_key]
     ds_root = Path(datasets_root)
     v1_dir = Path(out_root) / f"zoom_jepa_{env_key}_v1"
-    gif_dir = Path(out_root) / "gifs"
+    gif_dir = Path(out_root) / ("gifs_v2" if use_4k else "gifs")
     gif_dir.mkdir(parents=True, exist_ok=True)
 
-    # Load cached latents & exact saved v1 trained weights (ZERO retraining!)
-    cache = torch.load(ds_root / f"{env_key}_lewm_latents.pt", map_location="cpu", weights_only=False)
+    # Load cached latents & exact saved trained weights (ZERO retraining!)
+    lat_name = f"lewm_{env_key}_latents_4k.pt" if use_4k else f"{env_key}_lewm_latents.pt"
+    cache = torch.load(ds_root / lat_name, map_location="cpu", weights_only=False)
     z_train = cache["z_train"].float()
     ep_train = np.asarray(cache["ep_train"], dtype=np.int64)
     st_train = np.asarray(cache["step_train"], dtype=np.int64)
     d1_ref = float(cache["d1"])
     d_rand_ref = float(cache["d_rand"])
-
-    v1_ckpt = torch.load(v1_dir / "zoom_jepa_100pct.pt", map_location="cpu", weights_only=False)
-    v1_sum = json.loads((v1_dir / "summary.json").read_text(encoding="utf-8"))
-    qm_d_rand = float(v1_sum["train_logs_100"]["qm"]["qm/d_rand_mean"])
-
     D = int(z_train.shape[-1])
-    qm = QuasimetricStepDistance(latent_dim=D).to(device)
-    qm.load_state_dict(v1_ckpt["qm_state"])
-    qm.eval()
-    flow = ConditionalMidpointFlow(latent_dim=D).to(device)
-    flow.load_state_dict(v1_ckpt["flow_state"])
-    flow.eval()
 
-    sh_proto = ShortHopsPAT006Planner(
-        z_train.numpy(), ep_train, st_train, hop_h=5, margin_m=2, horizon=5, device=device
-    )
+    if use_4k:
+        ck_path = Path(out_root) / f"{env_key}_zoom_v2_4k_h75_s{seed}" / f"zoom_v2_unified_{env_key}_rl5_s{seed}.pt"
+        ck = torch.load(ck_path, map_location="cpu", weights_only=False)
+        qm_d_rand = float(ck["qm_logs"]["qm/d_rand_mean"])
+        qm = QuasimetricStepDistance(latent_dim=D, rev_leak=0.05).to(device)
+        qm.load_state_dict(ck["qm_state"])
+        qm.eval()
+        flow = ConditionalMidpointFlow(latent_dim=D).to(device)
+        flow.load_state_dict(ck["flow_state"])
+        flow.eval()
+        sh_proto = ShortHopsPAT006Planner(
+            z_train.numpy(),
+            ep_train,
+            st_train,
+            k_nn=8,
+            cutoff_mult=2.0,
+            phi_jump=2.0,
+            hop_h=5,
+            margin_m=2,
+            horizon=5,
+            veto_mode="exact_cost",
+            attach_k=8,
+            charge_goal_dist=True,
+            device=device,
+        )
+    else:
+        v1_ckpt = torch.load(v1_dir / "zoom_jepa_100pct.pt", map_location="cpu", weights_only=False)
+        v1_sum = json.loads((v1_dir / "summary.json").read_text(encoding="utf-8"))
+        qm_d_rand = float(v1_sum["train_logs_100"]["qm"]["qm/d_rand_mean"])
+        qm = QuasimetricStepDistance(latent_dim=D).to(device)
+        qm.load_state_dict(v1_ckpt["qm_state"])
+        qm.eval()
+        flow = ConditionalMidpointFlow(latent_dim=D).to(device)
+        flow.load_state_dict(v1_ckpt["flow_state"])
+        flow.eval()
+        sh_proto = ShortHopsPAT006Planner(
+            z_train.numpy(), ep_train, st_train, hop_h=5, margin_m=2, horizon=5, device=device
+        )
 
     def _clone_sh() -> ShortHopsPAT006Planner:
-        obj = object.__new__(ShortHopsPAT006Planner)
-        obj.hop_h = sh_proto.hop_h
-        obj.margin_m = sh_proto.margin_m
-        obj.horizon = sh_proto.horizon
-        obj.device = sh_proto.device
-        obj.graph = sh_proto.graph
-        obj.d1 = sh_proto.d1
-        obj.sat_ratio = sh_proto.sat_ratio
-        obj.veto_allowed = sh_proto.veto_allowed
-        obj._z_goal = None
-        obj._goal_node = 0
-        obj._dist_to_goal = None
-        obj._pred_to_goal = None
-        return obj
+        return sh_proto.clone()
 
     swm_cache = Path("/tmp/swm_cache")
     swm_ds_dir = swm_cache / "datasets"
@@ -466,7 +489,7 @@ def render_env_comparison_gifs(
                     "accent": (140, 150, 165),
                 },
                 {
-                    "title": "ShortHops (PAT-006)",
+                    "title": "ShortHops (k=8, 4k)" if use_4k else "ShortHops (PAT-006)",
                     "kind": "shorthops",
                     "frames": rec_sh["frames"][idx],
                     "hud": rec_sh["hud"][idx],
@@ -474,7 +497,7 @@ def render_env_comparison_gifs(
                     "accent": (165, 130, 245),
                 },
                 {
-                    "title": "Zoom-JEPA v2",
+                    "title": "Zoom-JEPA v2 (4k)" if use_4k else "Zoom-JEPA v2",
                     "kind": "zoom",
                     "frames": rec_zoom["frames"][idx],
                     "hud": rec_zoom["hud"][idx],

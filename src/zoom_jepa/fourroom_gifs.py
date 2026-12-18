@@ -21,7 +21,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 import torch
 
-from zoom_jepa.antmaze_gifs import _load_font, _to_rgb_uint8
+from zoom_jepa.antmaze_gifs import _fit_font, _load_font, _to_rgb_uint8
 from zoom_jepa.antmaze_runner import AntMazeSubgoalSolver, _FastShortHopsAntPlanner
 from zoom_jepa.fourroom_runner import (
     QuasimetricLocalCostModel,
@@ -208,7 +208,7 @@ def compose_4panel_fourroom_gif(
 
     palette = [
         ((239, 68, 68), "Flat LeWM (H=23)"),
-        ((245, 158, 11), "ShortHops (Directed Graph)"),
+        ((245, 158, 11), "ShortHops-Adapt (k=8, 304k)"),
         ((168, 85, 247), "H-JEPA-3 (3-Level)"),
         ((16, 185, 129), zoom_label),
     ]
@@ -251,7 +251,8 @@ def compose_4panel_fourroom_gif(
                 width=2 if (is_solved_now or p_idx == 3) else 1,
             )
 
-            draw.text((px0 + 10, py0 + 6), label, fill=accent, font=font_panel)
+            lbl_font = _fit_font(draw, label, panel_w - 20, start_size=13, min_size=10, bold=True)
+            draw.text((px0 + 10, py0 + 6), label, fill=accent, font=lbl_font)
             if is_solved_now:
                 status_txt, status_col = f"SOLVED @ step {solved_at}!", (52, 211, 153)
             elif is_failed_end:
@@ -311,6 +312,7 @@ def render_fourroom_comparison_gifs(
     seed: int = 42,
     eval_budget: int = 210,
     use_qm_local_cost: bool = False,
+    gif_subdir: str = "gifs",
     device: str = "cuda",
 ) -> dict[str, Any]:
     """Record 4 arms side-by-side on `FourRoom Distractors` showcase tasks and compose 4-panel animated GIFs."""
@@ -325,7 +327,7 @@ def render_fourroom_comparison_gifs(
     ds_root = Path(datasets_root)
     ck_root = Path(ckpts_root)
     res_root = Path(results_root)
-    gif_dir = res_root / "gifs"
+    gif_dir = res_root / gif_subdir
     gif_dir.mkdir(parents=True, exist_ok=True)
     eval_trajs = ds_root / "eval_trajs/fourroom/fourroom_tp35_cross2_goal75_n50_d1.pt"
     n_t = len(task_indices)
@@ -375,7 +377,9 @@ def render_fourroom_comparison_gifs(
             model=lewm_l1, n_steps=90, batch_size=n_t, var_scale=1.0, num_samples=100, action_noise=0.0,
             device=device, seed=seed, optimizer_cls=torch.optim.AdamW, optimizer_kwargs={"lr": 0.1},
         ),
-        planner_factory=lambda i: _FastShortHopsAntPlanner(graph, hop_h=4, margin_m=2, horizon=4, device=device),
+        planner_factory=lambda i: _FastShortHopsAntPlanner(
+            graph, hop_h=5, margin_m=2, horizon=4, veto_mode="exact_cost", attach_k=8, charge_goal_dist=True, device=device
+        ),
         goal_level=1,
         fixed_horizon=4,
         device=device,
@@ -456,7 +460,7 @@ def render_fourroom_comparison_gifs(
         policy=pol_z2, process=lewm_proc, eval_trajs_path=eval_trajs, task_indices=task_indices, eval_budget=eval_budget, seed=seed, arm_label="Zoom_JEPA_v2"
     )
 
-    z_lbl = "Zoom-JEPA v2 QM-Cost (0-Graph)" if use_qm_local_cost else "Zoom-JEPA v2 (Ours, 0-Graph)"
+    z_lbl = "Zoom-JEPA v2 QM (0-Graph)" if use_qm_local_cost else "Zoom-JEPA v2 (0-Graph)"
     panel_records = [rec_flat, rec_sh, rec_hj, rec_z2]
     rendered = []
     for slot_i, t_idx in enumerate(task_indices):

@@ -24,7 +24,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 import torch
 
-from zoom_jepa.antmaze_gifs import _load_font, _to_rgb_uint8
+from zoom_jepa.antmaze_gifs import _fit_font, _load_font, _to_rgb_uint8
 from zoom_jepa.antmaze_runner import _FastShortHopsAntPlanner
 from zoom_jepa.cube_runner import CubeSubgoalSolver, _load_cube_normalizer
 from zoom_jepa.models import ConditionalMidpointFlow, QuasimetricStepDistance
@@ -228,9 +228,9 @@ def compose_4panel_cube_gif(
 
     palette = [
         ((239, 68, 68), "Flat LeWM (H=4)"),
-        ((245, 158, 11), "ShortHops (Directed Graph)"),
+        ((245, 158, 11), "ShortHops-Adapt (k=8, 402k)"),
         ((168, 85, 247), "H-JEPA-4 (4-Level)"),
-        ((16, 185, 129), "Zoom-JEPA v2 (Ours, 0-Graph)"),
+        ((16, 185, 129), "Zoom-JEPA v2 (0-Graph)"),
     ]
 
     T_max = max(len(r["frames"][slot_idx]) for r in panel_records)
@@ -247,7 +247,7 @@ def compose_4panel_cube_gif(
         draw.rectangle([0, 0, W_tot, header_h], fill=(17, 24, 39))
         draw.text(
             (gap, 10),
-            f"OGBench-Cube 3D Manipulation  ·  Official Task #{task_idx:02d}  (100% Same 9,800 Training Episodes)",
+            f"OGBench-Cube 3D Manipulation  ·  Official Task #{task_idx:02d}  (30-Step Budget)",
             fill=(241, 245, 249),
             font=font_title,
         )
@@ -268,7 +268,8 @@ def compose_4panel_cube_gif(
                 width=2 if (is_solved_now or p_idx == 3) else 1,
             )
 
-            draw.text((px0 + 10, py0 + 6), label, fill=accent, font=font_panel)
+            lbl_font = _fit_font(draw, label, panel_w - 20, start_size=13, min_size=10, bold=True)
+            draw.text((px0 + 10, py0 + 6), label, fill=accent, font=lbl_font)
             if is_solved_now:
                 status_txt, status_col = f"SOLVED @ step {solved_at}!", (52, 211, 153)
             elif is_failed_end:
@@ -329,6 +330,7 @@ def render_cube_comparison_gifs(
     eval_budget: int = 30,
     zoom_receding_horizon: int = 2,
     zoom_adaptive: bool = False,
+    gif_subdir: str = "gifs",
     device: str = "cuda",
 ) -> dict[str, Any]:
     """Record 4 arms side-by-side on `OGBench-Cube` showcase tasks and compose 4-panel animated GIFs."""
@@ -343,7 +345,7 @@ def render_cube_comparison_gifs(
     ds_root = Path(datasets_root)
     ck_root = Path(ckpts_root)
     res_root = Path(results_root)
-    gif_dir = res_root / "gifs"
+    gif_dir = res_root / gif_subdir
     gif_dir.mkdir(parents=True, exist_ok=True)
     eval_trajs = ds_root / "eval_trajs/ogbench/goal_offset_20_pickup_val.pt"
 
@@ -394,7 +396,9 @@ def render_cube_comparison_gifs(
             model=lewm_l1, n_steps=90, batch_size=1, var_scale=1.0, num_samples=400, action_noise=0.0,
             device=device, seed=seed, optimizer_cls=torch.optim.AdamW, optimizer_kwargs={"lr": 0.1},
         ),
-        planner_factory=lambda i: _FastShortHopsAntPlanner(graph, hop_h=2, margin_m=1, horizon=2, device=device),
+        planner_factory=lambda i: _FastShortHopsAntPlanner(
+            graph, hop_h=2, margin_m=1, horizon=2, veto_mode="none", attach_k=8, charge_goal_dist=True, device=device
+        ),
         fixed_horizon=2,
         receding_horizon=2,
         device=device,

@@ -339,7 +339,9 @@ def encode_antmaze_lewm_multi_remote(seeds: list[int]) -> dict[str, Any]:
 
 
 @app.function(gpu="A100-40GB", cpu=8, memory=65536, image=image, volumes={VOLUME_MOUNT: vol}, timeout=3600)
-def render_antmaze_gifs_remote(task_indices: list[int], seed: int = 42, eval_budget: int = 350) -> dict[str, Any]:
+def render_antmaze_gifs_remote(
+    task_indices: list[int], seed: int = 42, eval_budget: int = 350, gif_subdir: str = "gifs"
+) -> dict[str, Any]:
     """Record 4 arms side-by-side on showcase AntMaze tasks and render dual-view 4-panel animated GIFs."""
     _prep_remote()
     vol.reload()
@@ -353,6 +355,7 @@ def render_antmaze_gifs_remote(task_indices: list[int], seed: int = 42, eval_bud
             task_indices=[int(x) for x in task_indices],
             seed=int(seed),
             eval_budget=int(eval_budget),
+            gif_subdir=str(gif_subdir),
         )
     finally:
         vol.commit()
@@ -399,6 +402,7 @@ def _cli() -> None:
     p_gf.add_argument("--tasks", type=int, nargs="+", default=[2, 5, 15, 23, 10])
     p_gf.add_argument("--seed", type=int, default=42)
     p_gf.add_argument("--eval-budget", type=int, default=350)
+    p_gf.add_argument("--gif-subdir", default="gifs")
     p_gf.add_argument("--out-dir", default="results/zoom_antmaze/gifs")
 
     p_rn = sub.add_parser("run")
@@ -430,14 +434,14 @@ def _cli() -> None:
         print(json.dumps(rep, indent=2))
     elif args.cmd == "gifs":
         with app.run():
-            rep = render_antmaze_gifs_remote.remote(list(args.tasks), args.seed, args.eval_budget)
+            rep = render_antmaze_gifs_remote.remote(list(args.tasks), args.seed, args.eval_budget, args.gif_subdir)
         out_dir = Path(args.out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
-        (out_dir / "gif_manifest.json").write_text(json.dumps(rep, indent=2), encoding="utf-8")
+        (out_dir / "antmaze_gif_manifest.json").write_text(json.dumps(rep, indent=2), encoding="utf-8")
         for g in rep.get("gifs", []):
             for key in ("gif_name", "final_png_name"):
                 fname = g[key]
-                raw = b"".join(vol.read_file(f"results/zoom_antmaze/gifs/{fname}"))
+                raw = b"".join(vol.read_file(f"results/zoom_antmaze/{args.gif_subdir}/{fname}"))
                 (out_dir / fname).write_bytes(raw)
                 print(f"[downloaded] {out_dir / fname} ({len(raw) / 1e6:.2f} MB)", flush=True)
         print(json.dumps(rep, indent=2))

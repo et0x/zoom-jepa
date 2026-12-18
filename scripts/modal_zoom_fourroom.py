@@ -309,6 +309,7 @@ def render_fourroom_gifs_remote(
     seed: int = 42,
     eval_budget: int = 210,
     use_qm_local_cost: bool = False,
+    gif_subdir: str = "gifs",
 ) -> dict[str, Any]:
     """Record 4 arms side-by-side on `FourRoom Distractors` showcase tasks and render 4-panel HD GIFs."""
     _prep_remote()
@@ -324,6 +325,7 @@ def render_fourroom_gifs_remote(
             seed=int(seed),
             eval_budget=int(eval_budget),
             use_qm_local_cost=bool(use_qm_local_cost),
+            gif_subdir=str(gif_subdir),
         )
     finally:
         vol.commit()
@@ -352,6 +354,7 @@ def _cli() -> None:
     p_gf.add_argument("--seed", type=int, default=42)
     p_gf.add_argument("--eval-budget", type=int, default=210)
     p_gf.add_argument("--use-qm-cost", action="store_true")
+    p_gf.add_argument("--gif-subdir", default="gifs")
     p_gf.add_argument("--out-dir", default="results/zoom_fourroom/gifs")
 
     args = ap.parse_args()
@@ -395,15 +398,15 @@ def _cli() -> None:
     elif args.cmd == "gifs":
         with app.run():
             rep = render_fourroom_gifs_remote.remote(
-                list(args.tasks), args.seed, args.eval_budget, bool(args.use_qm_cost)
+                list(args.tasks), args.seed, args.eval_budget, bool(args.use_qm_cost), args.gif_subdir
             )
         out_dir = Path(args.out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
-        (out_dir / "gif_manifest.json").write_text(json.dumps(rep, indent=2), encoding="utf-8")
+        (out_dir / "fourroom_gif_manifest.json").write_text(json.dumps(rep, indent=2), encoding="utf-8")
         for g in rep.get("gifs", []):
             for key in ("gif_name", "final_png_name"):
                 fname = g[key]
-                raw = b"".join(vol.read_file(f"results/zoom_fourroom/gifs/{fname}"))
+                raw = b"".join(vol.read_file(f"results/zoom_fourroom/{args.gif_subdir}/{fname}"))
                 (out_dir / fname).write_bytes(raw)
                 print(f"[downloaded] {out_dir / fname} ({len(raw) / 1e6:.2f} MB)", flush=True)
         print(json.dumps(rep, indent=2))

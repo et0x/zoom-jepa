@@ -1,0 +1,42 @@
+{
+  "pusht": {
+    "env_key": "pusht",
+    "cache_path": "/vol/datasets/lewm_official/lewm_pusht_latents_4k.pt",
+    "cache_mb": 42.62,
+    "n_train_eps": 4000,
+    "n_new_encoded_eps": 2000,
+    "n_test_eps": 100,
+    "n_extra_excluded_test_eps": 0,
+    "disjoint_from_orig_test_verified": true,
+    "disjoint_from_extra_test_verified": true,
+    "n_train_blocks": 101375,
+    "n_test_blocks": 2790,
+    "latent_dim": 192,
+    "d1": 5.0035,
+    "d_rand": 19.7704,
+    "sat_ratio": 0.2531,
+    "veto_allowed_pat006": true,
+    "copy_nvme_s": 26.31,
+    "wall_s": 633.91
+  },
+  "tworoom": {
+    "env_key": "tworoom",
+    "cache_path": "/vol/datasets/lewm_official/lewm_tworoom_latents_4k.pt",
+    "cache_mb": 32.0,
+    "n_train_eps": 4000,
+    "n_new_encoded_eps": 2000,
+    "n_test_eps": 100,
+    "n_extra_excluded_test_eps": 100,
+    "disjoint_from_orig_test_verified": true,
+    "disjoint_from_extra_test_verified": true,
+    "n_train_blocks": 76146,
+    "n_test_blocks": 2056,
+    "latent_dim": 192,
+    "d1": 17.1763,
+    "d_rand": 19.5085,
+    "sat_ratio": 0.8805,
+    "veto_allowed_pat006": false,
+    "copy_nvme_s": 7.59,
+    "wall_s": 461.11
+  }
+}

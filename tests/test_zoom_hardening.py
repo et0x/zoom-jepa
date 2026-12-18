@@ -531,3 +531,38 @@ def test_fast_shorthops_unbounded_dijkstra_no_120_truncation() -> None:
     assert dep == 1
 
 
+def test_select_extra_disjoint_episodes_4k_zero_leakage() -> None:
+    """Prove 4k nested episode expansion is strictly disjoint from existing 2k train, orig test, AND fresh held-out test."""
+    import numpy as np
+    from zoom_jepa.lewm_bridge import select_extra_disjoint_episodes
+
+    all_eps = np.arange(10000, dtype=np.int64)
+    ep_lens = np.full(10000, 100, dtype=np.int64)
+    ep_lens[9990:] = 10  # too short (< 15)
+    orig_train = set(range(0, 2000))
+    orig_test = set(range(2000, 2100))
+    fresh_test = set(range(2100, 2200))
+
+    pos, ids = select_extra_disjoint_episodes(
+        all_eps,
+        ep_lens,
+        existing_train_eps=orig_train,
+        orig_test_eps=orig_test,
+        extra_exclude_eps=fresh_test,
+        max_train_eps=4000,
+        min_train_len=15,
+        seed=4042,
+    )
+    assert len(pos) == 2000 and len(ids) == 2000
+    extra_set = set(ids.tolist())
+    assert len(extra_set) == 2000
+    assert extra_set.isdisjoint(orig_train)
+    assert extra_set.isdisjoint(orig_test)
+    assert extra_set.isdisjoint(fresh_test)
+    assert all(ep_lens[p] >= 15 for p in pos.tolist())
+    combined = orig_train | extra_set
+    assert len(combined) == 4000
+    assert combined.isdisjoint(orig_test) and combined.isdisjoint(fresh_test)
+
+
+

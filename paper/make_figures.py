@@ -19,8 +19,8 @@ DESIGN PRINCIPLES (Zhuang Liu Lab Figure Guide):
 - Cohesive academic ZLab color palette (#2b8a6e emerald, #483e8c indigo, #dc8969
   terracotta, #8c96a0 slate, #1b76d2 blue; WorldBench red-yellow-green heatmap &
   soft colored background blocks).
-- Strict data integrity: all 33 verified metrics programmatically read from raw
-  results/**/summary.json & asserted <= 0.02 pp against paper/verified_facts.json (v2.2-k8-parity).
+- Strict data integrity: all 42 verified metrics programmatically read from raw
+  results/**/summary.json & asserted <= 0.02 pp against paper/verified_facts.json (v2.3-4k-parity).
 """
 
 from __future__ import annotations
@@ -194,21 +194,27 @@ def _assert_close(name: str, a: float, b: float, tol: float = 0.02) -> None:
 
 
 def load_all_metrics() -> dict[str, Any]:
-    """Load 100% of metrics programmatically from raw summary JSONs and verified_facts.json (v2.2-k8-parity)."""
+    """Load 100% of metrics programmatically from raw summary JSONs and verified_facts.json (v2.3-4k-parity)."""
     vf = _load_json(VERIFIED_FACTS_PATH)
 
     pt_v1 = _load_json(RESULTS_DIR / "zoom_jepa/zoom_jepa_pusht_v1/summary.json")
     pt_v2 = _load_json(RESULTS_DIR / "zoom_jepa/zoom_jepa_pusht_v2_audit/summary.json")
     pt_sh5 = _load_json(RESULTS_DIR / "zoom_jepa/harden_pusht_shorthops_exactveto_rh5/summary.json")
     pt_sh_k8 = _load_json(RESULTS_DIR / "zoom_jepa/pusht_shorthops_k8_h75/summary.json")
+    pt_sh_k8_4k = _load_json(RESULTS_DIR / "zoom_jepa/pusht_shorthops_k8_4k_h75/summary.json")
     pt_z_u = [_load_json(RESULTS_DIR / f"zoom_jepa/harden_pusht_zoom_v2_unified_s{s}/summary.json") for s in (42, 43, 44)]
     pt_u_rates = np.asarray([float(x["results"]["h75"]["success_rate_pct"]) for x in pt_z_u], dtype=float)
+    pt_z_4k = [_load_json(RESULTS_DIR / f"zoom_jepa/pusht_zoom_v2_4k_h75_s{s}/summary.json") for s in (42, 43, 44)]
+    pt_4k_rates = np.asarray([float(x["results"]["h75"]["success_rate_pct"]) for x in pt_z_4k], dtype=float)
 
     tr_v1 = _load_json(RESULTS_DIR / "zoom_jepa/zoom_jepa_tworoom_v1/summary.json")
     tr_v2 = _load_json(RESULTS_DIR / "zoom_jepa/zoom_jepa_tworoom_v2_audit/summary.json")
     tr_sh_k8 = _load_json(RESULTS_DIR / "zoom_jepa/tworoom_shorthops_k8_h75/summary.json")
+    tr_sh_k8_4k = _load_json(RESULTS_DIR / "zoom_jepa/tworoom_shorthops_k8_4k_h75/summary.json")
     tr_z_u = [_load_json(RESULTS_DIR / f"zoom_jepa/harden_tworoom_zoom_v2_unified_s{s}/summary.json") for s in (42, 43, 44)]
     tr_u_rates = np.asarray([float(x["results"]["h75"]["success_rate_pct"]) for x in tr_z_u], dtype=float)
+    tr_z_4k = [_load_json(RESULTS_DIR / f"zoom_jepa/tworoom_zoom_v2_4k_h75_s{s}/summary.json") for s in (42, 43, 44)]
+    tr_4k_rates = np.asarray([float(x["results"]["h75"]["success_rate_pct"]) for x in tr_z_4k], dtype=float)
 
     tr_fr_42 = _load_json(RESULTS_DIR / "zoom_jepa/tworoom_fresh_heldout_h75/summary.json")
     tr_fr_43 = _load_json(RESULTS_DIR / "zoom_jepa/tworoom_fresh_heldout_h75_s43/summary.json")
@@ -218,6 +224,9 @@ def load_all_metrics() -> dict[str, Any]:
         float(tr_fr_43["results"]["ZoomJEPA_v2_Unified_s43"]["h75"]["success_rate_pct"]),
         float(tr_fr_44["results"]["ZoomJEPA_v2_Unified_s44"]["h75"]["success_rate_pct"]),
     ], dtype=float)
+    tr_sh_k8_4k_fr = _load_json(RESULTS_DIR / "zoom_jepa/tworoom_shorthops_k8_4k_fresh_h75/summary.json")
+    tr_z_4k_fr = [_load_json(RESULTS_DIR / f"zoom_jepa/tworoom_zoom_v2_4k_fresh_h75_s{s}/summary.json") for s in (42, 43, 44)]
+    tr_4k_fr_rates = np.asarray([float(x["results"]["h75"]["success_rate_pct"]) for x in tr_z_4k_fr], dtype=float)
 
     pusht = {
         "flat_h75": float(pt_v1["results_100pct"]["Flat_LeWM_CEM"]["h75"]["success_rate_pct"]),
@@ -228,8 +237,11 @@ def load_all_metrics() -> dict[str, Any]:
         "sh_trueveto_h25": float(pt_sh5["results"]["h25"]["success_rate_pct"]),
         "sh_trueveto_h75": float(pt_sh5["results"]["h75"]["success_rate_pct"]),
         "sh_k8_h75": float(pt_sh_k8["results"]["h75"]["success_rate_pct"]),
+        "sh_k8_4k_h75": float(pt_sh_k8_4k["results"]["h75"]["success_rate_pct"]),
         "zoom_u_h75_mean": float(pt_u_rates.mean()),
         "zoom_u_h75_se": float(pt_u_rates.std(ddof=1) / np.sqrt(len(pt_u_rates))),
+        "zoom_4k_h75_mean": float(pt_4k_rates.mean()),
+        "zoom_4k_h75_se": float(pt_4k_rates.std(ddof=1) / np.sqrt(len(pt_4k_rates))),
         "flow_h75": float(pt_v1["results_100pct"]["ZoomJEPA_Flow_Adaptive"]["h75"]["success_rate_pct"]),
         "mse_h75": float(pt_v1["results_100pct"]["ZoomJEPA_MSE_Ablation"]["h75"]["success_rate_pct"]),
         "flow_vs_mse_p": _exact_mcnemar_p(
@@ -244,12 +256,18 @@ def load_all_metrics() -> dict[str, Any]:
         "sh_trueveto_h75": float(tr_v1["results_100pct"]["ShortHops_PAT006"]["h75"]["success_rate_pct"]),
         "sh_noveto_h75": float(tr_v1["results_100pct"]["ShortHops_PAT006"]["h75"]["success_rate_pct"]),
         "sh_k8_h75": float(tr_sh_k8["results"]["h75"]["success_rate_pct"]),
+        "sh_k8_4k_h75": float(tr_sh_k8_4k["results"]["h75"]["success_rate_pct"]),
         "fresh_flat_h75": float(tr_fr_42["results"]["Flat_LeWM_CEM"]["h75"]["success_rate_pct"]),
         "fresh_sh_k8_h75": float(tr_fr_42["results"]["ShortHops_k8_Official"]["h75"]["success_rate_pct"]),
+        "fresh_sh_k8_4k_h75": float(tr_sh_k8_4k_fr["results"]["h75"]["success_rate_pct"]),
         "fresh_zoom_mean": float(tr_fr_zoom.mean()),
         "fresh_zoom_se": float(tr_fr_zoom.std(ddof=1) / np.sqrt(len(tr_fr_zoom))),
+        "fresh_zoom_4k_mean": float(tr_4k_fr_rates.mean()),
+        "fresh_zoom_4k_se": float(tr_4k_fr_rates.std(ddof=1) / np.sqrt(len(tr_4k_fr_rates))),
         "zoom_u_h75_mean": float(tr_u_rates.mean()),
         "zoom_u_h75_se": float(tr_u_rates.std(ddof=1) / np.sqrt(len(tr_u_rates))),
+        "zoom_4k_h75_mean": float(tr_4k_rates.mean()),
+        "zoom_4k_h75_se": float(tr_4k_rates.std(ddof=1) / np.sqrt(len(tr_4k_rates))),
         "v1_25pct_h75": float(tr_v1["results_low_cov_25pct"]["ZoomJEPA_Flow_Adaptive_25pct"]["success_rate_pct"]),
         "v1_100pct_h75": float(tr_v1["results_100pct"]["ZoomJEPA_Flow_Adaptive"]["h75"]["success_rate_pct"]),
         "v2_100pct_h75": float(tr_v2["results"]["ZoomJEPA_v2_Stack"]["h75"]["success_rate_pct"]),
@@ -297,7 +315,7 @@ def load_all_metrics() -> dict[str, Any]:
         "sh_k8_noveto": _load_3seed("zoom_cube", "cube_shorthops_adapt_k8_noveto"),
         "sh_k8_noveto_rh1": _load_3seed("zoom_cube", "cube_shorthops_adapt_k8_noveto_rh1"),
         "sh_k8_trueveto": _load_3seed("zoom_cube", "cube_shorthops_adapt_k8_trueveto"),
-        "sh_k8_official": _load_3seed("zoom_cube", "cube_shorthops_official_h5m2_k8"),
+        "sh_k8_h5m2": _load_3seed("zoom_cube", "cube_shorthops_official_h5m2_k8"),
         "hjepa4_rh2": _load_3seed("zoom_cube", "cube_hjepa_l4"),
         "hjepa4_rh1": _load_3seed("zoom_cube", "cube_hjepa_l4_rh1"),
         "zoom_rh2": _load_3seed("zoom_cube", "cube_zoom_v2_h2_rh2"),
@@ -339,7 +357,7 @@ def load_all_metrics() -> dict[str, Any]:
     fourroom["flat_qm_vs_l2_p"] = _t50_p(fourroom["flat_qm"], fourroom["flat_l2"])
     fourroom["flow_vs_mse_p"] = _t50_p(fourroom["zoom_qm"], fourroom["zoom_mse"])
 
-    # Core 20-metric verification against paper/verified_facts.json (v2.2-k8-parity; 33 total assertions below)
+    # Core 20-metric verification against paper/verified_facts.json (v2.3-4k-parity; 42 total assertions below)
     m_tbl = {row["key"]: row for row in vf["summary_tables"]["master_five_benchmark_table"]}
     _assert_close("pusht.zoom", pusht["zoom_u_h75_mean"], m_tbl["pusht"]["zoom_primary_mean"])
     _assert_close("pusht.sh_true", pusht["sh_trueveto_h75"], m_tbl["pusht"]["shorthops_true_exact_veto_mean"])
@@ -364,27 +382,41 @@ def load_all_metrics() -> dict[str, Any]:
     tr_f_row = vf["summary_tables"]["flow_vs_mse_ablation_table"][1]
     _assert_close("tworoom.flow_mse_p", tworoom["flow_vs_mse_p"], tr_f_row["p_value"], tol=1e-4)
 
-    # Verbatim k=8 parity & held-out assertions against paper/verified_facts.json (v2.2-k8-parity)
-    w7_rows = {r["arm"]: r for r in vf["summary_tables"]["track_w7_tal_oved_parity_table"]["rows"]}
-    _assert_close("w7.pusht_k8", pusht["sh_k8_h75"], w7_rows["ShortHops_k8_Official_RH5"]["sr_mean_pct"])
-    _assert_close("w7.tworoom_k8", tworoom["sh_k8_h75"], w7_rows["ShortHops_k8_Official_OrigSplit_RH5"]["sr_mean_pct"])
-    _assert_close("w7.cube_official", cube["sh_k8_official"]["mean"], w7_rows["ShortHops_Official_h5m2_k8_ExactVeto"]["sr_mean_pct"])
-    _assert_close("w7.cube_k8_noveto", cube["sh_k8_noveto"]["mean"], w7_rows["ShortHops_Adapt_k8_NoVeto"]["sr_mean_pct"])
-    _assert_close("w7.cube_k8_trueveto", cube["sh_k8_trueveto"]["mean"], w7_rows["ShortHops_Adapt_k8_TrueVeto"]["sr_mean_pct"])
-    _assert_close("w7.antmaze_k8_noveto", antmaze["sh_k8_noveto"]["mean"], w7_rows["ShortHops_Adapt_k8_h5m2_1PassNoVeto"]["sr_mean_pct"])
-    _assert_close("w7.fourroom_k8_trueveto", fourroom["sh_k8_trueveto"]["mean"], w7_rows["ShortHops_Adapt_k8_h5m2_TrueVeto"]["sr_mean_pct"])
-    fr_w7 = next(r for r in vf["summary_tables"]["track_w7_tal_oved_parity_table"]["rows"] if "FRESH" in r["benchmark"])
-    _assert_close("w7.tworoom_fresh_flat", tworoom["fresh_flat_h75"], fr_w7["flat_sr_pct"])
-    _assert_close("w7.tworoom_fresh_sh_k8", tworoom["fresh_sh_k8_h75"], fr_w7["shorthops_k8_sr_pct"])
-    _assert_close("w7.tworoom_fresh_zoom", tworoom["fresh_zoom_mean"], fr_w7["zoom_3seed_mean_pct"])
-    # Option A matched control assertions (v2.2-k8-parity)
+    # Verbatim k=8 & 4,000-episode parity assertions against paper/verified_facts.json (v2.3-4k-parity)
+    assert vf["meta"]["schema_version"] == "2.3-4k-parity", f"Unexpected schema: {vf['meta']['schema_version']}"
+    p_rows = vf["summary_tables"]["k8_and_4k_parity_table"]["rows"]
+    def _find_p_row(arm_name: str, bench_substr: str = "") -> dict[str, Any]:
+        return next(r for r in p_rows if r["arm"] == arm_name and bench_substr in r["benchmark"])
+
+    _assert_close("k8.pusht_2k", pusht["sh_k8_h75"], _find_p_row("ShortHops_Reimpl_k8_2k_RH5")["sr_mean_pct"])
+    _assert_close("k8.pusht_4k", pusht["sh_k8_4k_h75"], _find_p_row("ShortHops_Reimpl_k8_4k_RH5")["sr_mean_pct"])
+    _assert_close("k8.pusht_zoom_4k", pusht["zoom_4k_h75_mean"], _find_p_row("ZoomJEPA_v2_4k_3seed", "Push-T")["sr_mean_pct"])
+    _assert_close("k8.tworoom_2k", tworoom["sh_k8_h75"], _find_p_row("ShortHops_Reimpl_k8_2k_OrigSplit_RH5")["sr_mean_pct"])
+    _assert_close("k8.tworoom_4k", tworoom["sh_k8_4k_h75"], _find_p_row("ShortHops_Reimpl_k8_4k_OrigSplit_RH5")["sr_mean_pct"])
+    _assert_close("k8.tworoom_zoom_4k", tworoom["zoom_4k_h75_mean"], _find_p_row("ZoomJEPA_v2_4k_3seed", "TwoRoom")["sr_mean_pct"])
+    _assert_close("k8.cube_h5m2", cube["sh_k8_h5m2"]["mean"], _find_p_row("ShortHops_Adapt_h5m2_k8_H4_ExactVeto")["sr_mean_pct"])
+    _assert_close("k8.cube_noveto", cube["sh_k8_noveto"]["mean"], _find_p_row("ShortHops_Adapt_k8_NoVeto")["sr_mean_pct"])
+    _assert_close("k8.cube_trueveto", cube["sh_k8_trueveto"]["mean"], _find_p_row("ShortHops_Adapt_k8_TrueVeto")["sr_mean_pct"])
+    _assert_close("k8.antmaze_h5_noveto", antmaze["sh_k8_noveto"]["mean"], _find_p_row("ShortHops_Adapt_k8_h5m2_1PassNoVeto")["sr_mean_pct"])
+    _assert_close("k8.fourroom_trueveto", fourroom["sh_k8_trueveto"]["mean"], _find_p_row("ShortHops_Adapt_k8_h5m2_TrueVeto")["sr_mean_pct"])
+    fr_2k = _find_p_row("TwoRoom_Fresh_2k_Summary")
+    _assert_close("k8.tworoom_fresh_flat", tworoom["fresh_flat_h75"], fr_2k["flat_sr_pct"])
+    _assert_close("k8.tworoom_fresh_sh_2k", tworoom["fresh_sh_k8_h75"], fr_2k["shorthops_k8_sr_pct"])
+    _assert_close("k8.tworoom_fresh_zoom_2k", tworoom["fresh_zoom_mean"], fr_2k["zoom_3seed_mean_pct"])
+    _assert_close("k8.tworoom_fresh_sh_4k", tworoom["fresh_sh_k8_4k_h75"], _find_p_row("ShortHops_Reimpl_k8_4k_FreshSplit_RH5")["sr_mean_pct"])
+    _assert_close("k8.tworoom_fresh_zoom_4k", tworoom["fresh_zoom_4k_mean"], _find_p_row("ZoomJEPA_v2_4k_3seed_FreshZeroRetrain")["sr_mean_pct"])
+    # Matched 4k table SE cross-checks + Cube RH=1 & AntMaze h4 matched control assertions
+    p4k_rows = vf["summary_tables"]["parity_4k_pusht_tworoom_table"]["rows"]
+    _assert_close("p4k.pusht_zoom_se", pusht["zoom_4k_h75_se"], p4k_rows[0]["zoom_v2_4k_se_pct"])
+    _assert_close("p4k.tworoom_zoom_se", tworoom["zoom_4k_h75_se"], p4k_rows[1]["zoom_v2_4k_se_pct"])
+    _assert_close("p4k.tworoom_fresh_zoom_se", tworoom["fresh_zoom_4k_se"], p4k_rows[2]["zoom_v2_4k_se_pct"])
     _assert_close("optA.cube_k8_noveto_rh1", cube["sh_k8_noveto_rh1"]["mean"],
                   vf["benchmarks"]["cube"]["arms"]["ShortHops_Adapt_k8_NoVeto_RH1"]["mean_success_pct"])
     _assert_close("optA.cube_parity_sh_rh1", cube["sh_k8_noveto_rh1"]["mean"],
                   vf["summary_tables"]["cube_replan_parity_table"]["ShortHops_Adapt_k8_NoVeto"]["RH1"]["mean"])
     _assert_close("optA.antmaze_k8_h4_noveto", antmaze["sh_k8_h4_noveto"]["mean"],
                   vf["benchmarks"]["antmaze"]["arms"]["ShortHops_Adapt_k8_h4m2_1PassNoVeto"]["mean_success_pct"])
-    print("[audit] ALL 33 key metrics verified against paper/verified_facts.json v2.2-k8-parity (max diff <= 0.02 pp)!")
+    print("[audit] ALL 42 key metrics verified against paper/verified_facts.json v2.3-4k-parity (max diff <= 0.02 pp)!")
 
     return {
         "pusht": pusht,
@@ -665,24 +697,24 @@ def build_fig2(M: dict[str, Any]) -> None:
 
     groups = [
         {
-            "name": "Push-T\n(h=75)",
+            "name": "Push-T\n(h=75, 4k)",
             "bars": [
                 ("flat", M["pusht"]["flat_h75"], None),
-                ("sh", M["pusht"]["sh_k8_h75"], None),
-                ("zoom", M["pusht"]["zoom_u_h75_mean"], M["pusht"]["zoom_u_h75_se"]),
+                ("sh", M["pusht"]["sh_k8_4k_h75"], None),
+                ("zoom", M["pusht"]["zoom_4k_h75_mean"], M["pusht"]["zoom_4k_h75_se"]),
             ],
             "pub_hjepa": None,
-            "badge": f"+{M['pusht']['zoom_u_h75_mean'] - M['pusht']['sh_k8_h75']:.1f} pp",
+            "badge": f"+{M['pusht']['zoom_4k_h75_mean'] - M['pusht']['sh_k8_4k_h75']:.1f} pp",
         },
         {
-            "name": "TwoRoom\n(h=75)",
+            "name": "TwoRoom\n(h=75, 4k)",
             "bars": [
                 ("flat", M["tworoom"]["flat_h75"], None),
-                ("sh", M["tworoom"]["sh_k8_h75"], None),
-                ("zoom", M["tworoom"]["zoom_u_h75_mean"], M["tworoom"]["zoom_u_h75_se"]),
+                ("sh", M["tworoom"]["sh_k8_4k_h75"], None),
+                ("zoom", M["tworoom"]["zoom_4k_h75_mean"], M["tworoom"]["zoom_4k_h75_se"]),
             ],
             "pub_hjepa": None,
-            "badge": f"+{M['tworoom']['zoom_u_h75_mean'] - M['tworoom']['sh_k8_h75']:.1f} pp",
+            "badge": f"+{M['tworoom']['zoom_4k_h75_mean'] - M['tworoom']['sh_k8_4k_h75']:.1f} pp",
         },
         {
             "name": "Visual\nAntMaze",
@@ -807,7 +839,7 @@ def build_fig2(M: dict[str, Any]) -> None:
     # Clean 2-row pure-black legend directly above plot (zero title banner, zero bottom footnote!)
     legend_handles = [
         mpatches.Patch(facecolor=C["flat"], edgecolor=C["black"], lw=0.7, label="Flat LeWM"),
-        mpatches.Patch(facecolor=C["shorthops"], edgecolor=C["black"], lw=0.7, label="ShortHops / Adapt (best matched, 38k–500k graph)"),
+        mpatches.Patch(facecolor=C["shorthops"], edgecolor=C["black"], lw=0.7, label="ShortHops re-impl. / Adapt (76k–500k graph)"),
         mpatches.Patch(facecolor=C["hjepa"], edgecolor=C["black"], lw=0.7, label="H-JEPA (repro)"),
         mpl.lines.Line2D([0], [0], marker="D", color="none", markerfacecolor=C["white"],
                          markeredgecolor=C["hjepa"], markeredgewidth=1.8, markersize=6.8,
@@ -1152,13 +1184,13 @@ def build_fig5(M: dict[str, Any]) -> None:
     ax_a.axvspan(2.58, 3.72, color=C["zoom_bg"], zorder=0)
     ax_a.axvline(2.58, color=C["black"], lw=0.8, ls=":", zorder=2)
 
-    # Official ShortHops k=8 (65%) reference line across original split (zero arrow touch!)
+    # Re-implemented ShortHops k=8 (2k, 65%) reference line across original 2k split (zero arrow touch!)
     ax_a.plot([-0.52, 2.58], [tr["sh_k8_h75"], tr["sh_k8_h75"]], color=C["shorthops"], lw=1.35, ls="--", zorder=2)
     ax_a.annotate(
-        f"ShortHops\nk=8 ({tr['sh_k8_h75']:.0f}%)",
+        f"ShortHops\nre-impl. 2k ({tr['sh_k8_h75']:.0f}%)",
         xy=(0.86, tr["sh_k8_h75"]), xytext=(0.86, 80.5),
-        fontsize=8.5, color=C["black"], ha="center", va="center", linespacing=1.1,
-        bbox=dict(boxstyle="square,pad=0.16", facecolor=C["white"], edgecolor=C["shorthops"], lw=0.8),
+        fontsize=8.3, color=C["black"], ha="center", va="center", linespacing=1.1,
+        bbox=dict(boxstyle="square,pad=0.15", facecolor=C["white"], edgecolor=C["shorthops"], lw=0.8),
         arrowprops=dict(arrowstyle="-|>", color=C["shorthops"], lw=1.1, mutation_scale=9),
         zorder=8,
     )
@@ -1177,7 +1209,7 @@ def build_fig5(M: dict[str, Any]) -> None:
         f"v1 (25%)\n$h_{{\\max}}=5.5$\n($\\bar{{d}}_\\theta={tr['qm_d_rand_25']:.2f}$)",
         f"v1 (100%)\n$h_{{\\max}}=5.5$\n($\\bar{{d}}_\\theta={tr['qm_d_rand_100']:.2f}$)",
         f"v2 (100%)\n$h_{{\\max}}={tr['h_max_eff_v2']:.2f}$\n(same weights)",
-        "v2 (held-out)\nnew 100 eps\n(3-seed)",
+        "v2 (held-out)\nnew 100 eps\n(2k, 3-seed)",
     ]
 
     ax_a.bar(xa, vals_a, width=0.43, color=cols_a, edgecolor=C["black"], lw=0.8, zorder=3)
@@ -1347,7 +1379,7 @@ def _extract_gif_frame0(gif_path: Path) -> np.ndarray:
 def _load_rollout_start_and_end(
     results_gif_rel: str, results_final_rel: str, fallback_asset_gif: str
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Load frame 0 and final frame from results/ if present, else fall back to assets/gifs/."""
+    """Load frame 0 and final frame from results/gifs_v2/ if present, else fall back to assets/gifs/."""
     gif_p = RESULTS_DIR / results_gif_rel
     fin_p = RESULTS_DIR / results_final_rel
     if gif_p.exists() and fin_p.exists():
@@ -1380,67 +1412,64 @@ def _overlay_inset(base_rgb: np.ndarray, inset_rgb: np.ndarray, frac: float = 0.
 
 
 def build_fig6() -> None:
-    """4x4 real simulator rollout grid using WorldBench Fig 6 soft colored column blocks,
-    thin pure-black image borders, pure-black Arial text, and zero webpage chrome."""
-    m_pusht = _load_json(RESULTS_DIR / "zoom_jepa/gifs/gif_manifest.json")["pusht"]["items"]
-    m_ant = _load_json(RESULTS_DIR / "zoom_antmaze/gifs/gif_manifest.json")["gifs"]
-    m_cube = _load_json(RESULTS_DIR / "zoom_cube/gifs/gif_manifest.json")["gifs"]
-    m_fr = _load_json(RESULTS_DIR / "zoom_fourroom/gifs/gif_manifest.json")["gifs"]
-
-    rec_pusht = next(x for x in m_pusht if x["ep_id"] == 1410)
-    rec_ant = next(x for x in m_ant if x["task_idx"] == 15)
-    rec_cube = next(x for x in m_cube if x["task_idx"] == 4)
-    rec_fr = next(x for x in m_fr if x["task_idx"] == 16)
+    """4x4 real simulator rollout grid from results/gifs_v2/ (with assets/gifs/ fallback),
+    using WorldBench Fig 6 soft colored column blocks, thin pure-black image borders,
+    pure-black Arial text, and zero webpage chrome."""
+    manifest_v2_p = RESULTS_DIR / "gifs_v2/gif_manifest_v2.json"
+    if manifest_v2_p.exists():
+        gm = _load_json(manifest_v2_p)
+    else:
+        gm = _load_json(VERIFIED_FACTS_PATH)["qualitative_rollout_gifs_v2"]["benchmarks"]
 
     f0_pt, fe_pt = _load_rollout_start_and_end(
-        "zoom_jepa/gifs/pusht_ep1410_both_beat_flat.gif",
-        "zoom_jepa/gifs/pusht_ep1410_both_beat_flat_final.png",
+        "gifs_v2/pusht_rollout.gif",
+        "gifs_v2/pusht_rollout_final.png",
         "pusht_rollout.gif",
     )
     pt_start = f0_pt[84:304, 246:466]
     pt_goal = fe_pt[84:304, 12:232]
     pt_flat = fe_pt[84:304, 246:466]
     pt_zoom = fe_pt[84:304, 714:934]
-    pt_zoom_steps = int(rec_pusht["steps_used"]["Zoom-JEPA v2"])
-    pt_flat_steps = int(rec_pusht["steps_used"]["Flat LeWM + CEM"])
+    pt_zoom_steps = int(gm["pusht"]["steps_used"]["Zoom-JEPA v2 (4k)"])
+    pt_flat_steps = int(gm["pusht"]["steps_used"]["Flat LeWM + CEM"])
 
     f0_ant, fe_ant = _load_rollout_start_and_end(
-        "zoom_antmaze/gifs/antmaze_task15_4panel.gif",
-        "zoom_antmaze/gifs/antmaze_task15_4panel_final.png",
+        "gifs_v2/antmaze_rollout.gif",
+        "gifs_v2/antmaze_rollout_final.png",
         "antmaze_rollout.gif",
     )
     ant_start = _overlay_inset(f0_ant[92:348, 18:274], f0_ant[373:495, 19:141], frac=0.35)
     ant_goal_cam = fe_ant[373:495, 151:273]
     ant_flat = _overlay_inset(fe_ant[92:348, 18:274], fe_ant[373:495, 19:141], frac=0.35)
     ant_zoom = _overlay_inset(fe_ant[92:348, 858:1114], fe_ant[373:495, 859:981], frac=0.35)
-    ant_zoom_steps = int(rec_ant["outcomes"]["Zoom-JEPA v3 (Ours, 0-Graph)"]["solved_step"])
+    ant_zoom_steps = int(gm["antmaze"]["outcomes"]["Zoom-JEPA v3 (0-Graph)"]["solved_step"])
 
     f0_cb, fe_cb = _load_rollout_start_and_end(
-        "zoom_cube/gifs/cube_task04_4panel.gif",
-        "zoom_cube/gifs/cube_task04_4panel_final.png",
+        "gifs_v2/cube_rollout.gif",
+        "gifs_v2/cube_rollout_final.png",
         "cube_rollout.gif",
     )
     cb_start = f0_cb[93:315, 23:245]
     cb_goal = fe_cb[341:451, 79:189]
     cb_flat = fe_cb[93:315, 23:245]
     cb_zoom = fe_cb[93:315, 791:1013]
-    cb_zoom_steps = int(rec_cube["outcomes"]["Zoom-JEPA v2 (Ours, 0-Graph)"]["solved_step"])
+    cb_zoom_steps = int(gm["cube"]["outcomes"]["Zoom-JEPA v2 (0-Graph)"]["solved_step"])
 
     f0_fr, fe_fr = _load_rollout_start_and_end(
-        "zoom_fourroom/gifs/fourroom_task16_4panel.gif",
-        "zoom_fourroom/gifs/fourroom_task16_4panel_final.png",
+        "gifs_v2/fourroom_rollout.gif",
+        "gifs_v2/fourroom_rollout_final.png",
         "fourroom_rollout.gif",
     )
     fr_start = f0_fr[93:315, 23:245]
     fr_goal = fe_fr[341:451, 79:189]
     fr_flat = fe_fr[93:315, 23:245]
     fr_zoom = fe_fr[93:315, 791:1013]
-    fr_zoom_steps = int(rec_fr["outcomes"]["Zoom-JEPA v2 QM-Cost (0-Graph)"]["solved_step"])
+    fr_zoom_steps = int(gm["fourroom"]["outcomes"]["Zoom-JEPA v2 QM (0-Graph)"]["solved_step"])
 
     rows = [
         {
             "title": "Push-T (2D)",
-            "subtitle": "Ep #1410\nh=75 goal",
+            "subtitle": "Ep #1410\nh=75 (4k)",
             "imgs": [pt_start, pt_goal, pt_flat, pt_zoom],
             "captions": [
                 "Initial pose",
@@ -1457,7 +1486,7 @@ def build_fig6() -> None:
             "captions": [
                 "Start + cam",
                 "64×64 goal cam",
-                "Fail · 350 steps (13.1 m)",
+                "Fail · 350 steps (9.4 m)",
                 f"Solved · {ant_zoom_steps} steps",
             ],
             "interp": ["bilinear", "nearest", "bilinear", "bilinear"],

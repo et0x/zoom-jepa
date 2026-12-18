@@ -587,7 +587,7 @@
       </div>
       <div class="pill-row">
         <a class="pill primary" href="paper.html">Read Full HTML Paper</a>
-        <a class="pill" href="Zoom_JEPA_Michael_Jon_Scott.pdf">Download PDF (23 pp)</a>
+        <a class="pill" href="Zoom_JEPA_Michael_Jon_Scott.pdf">Download PDF (24 pp)</a>
         <a class="pill" href="https://github.com/et0x/zoom-jepa" target="_blank" rel="noopener">GitHub Code</a>
         <a class="pill" href="#bibtex">BibTeX</a>
       </div>
@@ -615,9 +615,9 @@
           <div class="stat-sub">150/150 on FourRoom Distractors; +20.0 pp (RH=2) &amp; +17.3 pp (matched RH=1) over k=8 ShortHops-Adapt on H-JEPA Cube.</div>
         </div>
         <div class="stat-card">
-          <div class="stat-num">$67.34 Total</div>
+          <div class="stat-num">$70.72 Total</div>
           <div class="stat-label">Fully Audited Compute</div>
-          <div class="stat-sub">All 5 suites, 48-run hardening, 9-run exact-veto audit, 26-run k=8 parity &amp; matched controls on Modal A100s.</div>
+          <div class="stat-sub">All 5 suites, 48-run hardening, 9-run exact-veto audit, 26-run k=8 controls &amp; 4,000-episode parity on Modal A100s.</div>
         </div>
       </div>
 
@@ -630,7 +630,7 @@
           <strong>Our diagnosis:</strong> Probing frozen single-level LeWM checkpoints reveals sharp physical localization already inside the encoder—<strong>13.6 cm</strong> on 3D Visual AntMaze (sharper than H-JEPA-3's Level-3 at 22.6 cm), <strong>7.3 mm</strong> on 3D OGBench-Cube, and <strong>3.0 px</strong> on FourRoom Distractors. Flat JEPA planning breaks not because the visual encoder is blind, but because Euclidean latent distance saturates quickly and unrolling long trajectories compounds prediction drift.
         </p>
         <p>
-          <strong>Zoom-JEPA (Think Coarse, Act Fine):</strong> Leaving the single-level world model 100% frozen, we train two small latent-space networks on cached offline embeddings: (1) an exact-triangle-inequality asymmetric quasimetric <em>d<sub>&theta;</sub></em> with subadditive reverse leak (&epsilon;<sub>rev</sub> = 0.05) acting as a directional travel-time compass, and (2) a multimodal Conditional Flow Matching midpoint generator <em>p<sub>&psi;</sub></em> that proposes K=8 crisp detours around obstacles instead of averaging into walls. Paired with a self-calibrated lazy persistent bisection stack—and zero-retraining quasimetric local cost (QM-Cost) when distractors dominate—Zoom-JEPA beats reproduced 3- and 4-level H-JEPA across every multi-level simulated suite and beats matched k=8 adapted replay graphs on H-JEPA's 3D OGBench-Cube pickup suite by +20.0 pp (RH=2) and +17.3 pp (matched RH=1, 1.35&times; faster), plus +14.3 pp on a strictly unseen TwoRoom confirmation split.
+          <strong>Zoom-JEPA (Think Coarse, Act Fine):</strong> Leaving the single-level world model 100% frozen, we train two small latent-space networks on cached offline embeddings: (1) an exact-triangle-inequality asymmetric quasimetric <em>d<sub>&theta;</sub></em> with subadditive reverse leak (&epsilon;<sub>rev</sub> = 0.05) acting as a directional travel-time compass, and (2) a multimodal Conditional Flow Matching midpoint generator <em>p<sub>&psi;</sub></em> that proposes K=8 crisp detours around obstacles instead of averaging into walls. Paired with a self-calibrated lazy persistent bisection stack—and zero-retraining quasimetric local cost (QM-Cost) when distractors dominate—Zoom-JEPA beats reproduced 3- and 4-level H-JEPA across every multi-level simulated suite, exceeds our 4,000-episode k=8 ShortHops re-implementation by +10.3 pp on Push-T (70.3% vs. 60.0%) and +10.7 pp on TwoRoom (81.7% vs. 71.0%; +27.0 pp on a fresh unseen split), and adds +20.0 pp (RH=2) and +17.3 pp (matched RH=1, 1.35&times; faster) over matched k=8 adapted replay graphs on H-JEPA's 3D OGBench-Cube pickup suite (where ShortHops-Adapt k=8 already more than doubles Flat planning).
         </p>
       </div>
     </section>
@@ -639,17 +639,17 @@
     <section id="rollouts">
       <h2 class="sec-title">Real Closed-Loop Simulator Rollouts</h2>
       <p class="sec-lead">
-        Side-by-side closed-loop rollouts running on identical frozen single-level LeWM checkpoints (plus official multi-level H-JEPA checkpoints). Click any animation to expand.
+        Side-by-side closed-loop rollouts freshly rendered from our updated k=8 / 4k runs on identical frozen single-level LeWM checkpoints (plus official multi-level H-JEPA checkpoints). Click any animation to expand.
       </p>
       <div class="gif-grid">
         <div class="media-card">
           <div class="media-head">
             <span class="media-title">Push-T (2D Contact Pushing)</span>
-            <span class="media-tag">Ep #1410 · h=75</span>
+            <span class="media-tag">Ep #1410 · h=75 · 4k</span>
           </div>
           <img src="gifs/pusht_rollout.gif" alt="Push-T 4-panel rollout comparison" loading="lazy" data-zoom />
           <div class="media-cap">
-            <span class="fail">Flat LeWM: FAIL (150 st)</span> &middot; ShortHops (50k graph): SOLVED (75 st) &middot; <span class="win">Zoom-JEPA v2 (0-Graph): SOLVED in 31 steps</span>.
+            <span class="fail">Flat LeWM: FAIL (150 st)</span> &middot; ShortHops (re-impl., k=8, 4k): SOLVED (50 st) &middot; <span class="win">Zoom-JEPA v2 (4k, 0-Graph): SOLVED in 60 steps</span>.
           </div>
         </div>
 
@@ -660,7 +660,7 @@
           </div>
           <img src="gifs/antmaze_rollout.gif" alt="Visual AntMaze 4-panel rollout comparison" loading="lazy" data-zoom />
           <div class="media-cap">
-            <span class="fail">Flat / ShortHops-Adapt (500k graph) / H-JEPA-3: FAIL</span> &middot; <span class="win">Zoom-JEPA v3 (0-Graph): SOLVED in 291 steps</span> from 64&times;64 back-facing RGB.
+            <span class="fail">Flat / H-JEPA-3: FAIL</span> &middot; ShortHops-Adapt (k=8, 500k graph): SOLVED (303 st) &middot; <span class="win">Zoom-JEPA v3 (0-Graph): SOLVED in 261 steps</span> from 64&times;64 back-facing RGB.
           </div>
         </div>
 
@@ -671,7 +671,7 @@
           </div>
           <img src="gifs/cube_rollout.gif" alt="OGBench-Cube 4-panel rollout comparison" loading="lazy" data-zoom />
           <div class="media-cap">
-            <span class="fail">Flat / ShortHops-Adapt (402k graph): FAIL</span> &middot; H-JEPA-4: 14 st &middot; <span class="win">Zoom-JEPA v2 (0-Graph): SOLVED in 13 steps</span> via generative grasp-and-lift midpoints.
+            <span class="fail">Flat / ShortHops-Adapt (k=8, 402k graph) / H-JEPA-4: FAIL</span> &middot; <span class="win">Zoom-JEPA v2 (0-Graph): SOLVED in 14 steps</span> via continuous generative grasp-and-lift midpoints.
           </div>
         </div>
 
@@ -682,19 +682,19 @@
           </div>
           <img src="gifs/fourroom_rollout.gif" alt="FourRoom Distractors 4-panel rollout comparison" loading="lazy" data-zoom />
           <div class="media-cap">
-            <span class="fail">Flat / H-JEPA-3: FAIL</span> &middot; ShortHops-Adapt (304k graph): 208 st &middot; <span class="win">Zoom-JEPA v2 QM-Cost (0-Graph): SOLVED in 98 steps</span>, ignoring the teleporting distractor.
+            <span class="fail">Flat: FAIL</span> &middot; ShortHops-Adapt (k=8, 304k graph): SOLVED (79 st) &middot; H-JEPA-3: SOLVED (150 st) &middot; <span class="win">Zoom-JEPA v2 QM-Cost (0-Graph): SOLVED in 127 steps</span>, ignoring the teleporting distractor.
           </div>
         </div>
       </div>
 
       <div class="media-card featured-center">
         <div class="media-head">
-          <span class="media-title">TwoRoom (2D Saturated Doorway · sat = 0.879)</span>
-          <span class="media-tag">Ep #446 · h=75</span>
+          <span class="media-title">TwoRoom (2D Saturated Doorway · sat = 0.881)</span>
+          <span class="media-tag">Ep #446 · h=75 · 4k</span>
         </div>
         <img src="gifs/tworoom_rollout.gif" alt="TwoRoom 4-panel rollout comparison" loading="lazy" data-zoom />
         <div class="media-cap">
-          <span class="fail">Flat LeWM: FAIL (150 st)</span> &middot; ShortHops (38k graph, veto OFF): SOLVED (68 st) &middot; <span class="win">Zoom-JEPA v2 (0-Graph): SOLVED in 82 steps</span> with offline random-pair scale calibration.
+          <span class="fail">Flat LeWM: FAIL (150 st)</span> &middot; ShortHops (re-impl., k=8, 4k, 76k graph, veto OFF): SOLVED (73 st) &middot; <span class="win">Zoom-JEPA v2 (4k, 0-Graph): SOLVED in 121 steps</span> with offline random-pair scale calibration.
         </div>
       </div>
     </section>
@@ -703,7 +703,7 @@
     <section id="results">
       <h2 class="sec-title">Hardened 5-Benchmark Scoreboard</h2>
       <p class="sec-lead">
-        All values match <code>paper/verified_facts.json</code> (schema <code>2.2-k8-parity</code>). Push-T and TwoRoom run verbatim <code>ShortHops (k=8 + dg/d1)</code> on 2,000 training episodes; the three H-JEPA suites run <code>ShortHops-Adapt</code> over full offline splits on Cube (402k) &amp; FourRoom (304k) and an episode-capped 500k-node subsample (6,172/25,000 eps, 24.7%) on AntMaze (stronger matched arm <strong>bolded</strong> per benchmark). All 3-seed significance tests use strictly task-clustered (n=50) and 3-seed paired/Welch tests.
+        All values match <code>paper/verified_facts.json</code> (schema <code>2.3-4k-parity</code>). Push-T and TwoRoom run matched <strong>4,000-episode</strong> parity (101k / 76k blocks, strictly disjoint from all test splits) alongside 2,000-episode controls using our <code>ShortHops (re-impl., k=8 + dg/d1)</code> implementation; the three H-JEPA suites run <code>ShortHops-Adapt</code> over full offline splits on Cube (402k) &amp; FourRoom (304k) and an episode-capped 500k-node subsample (6,172/25,000 eps, 24.7%) on AntMaze (stronger matched arm <strong>bolded</strong> per benchmark). All 3-seed significance tests use strictly task-clustered (n=50) and 3-seed paired/Welch tests.
       </p>
 
       <div class="table-wrap">
@@ -712,7 +712,7 @@
             <tr>
               <th>Benchmark (Protocol)</th>
               <th>Flat LeWM (1-Lvl)</th>
-              <th>ShortHops / ShortHops-Adapt (Graph)</th>
+              <th>ShortHops (re-impl.) / ShortHops-Adapt (Graph)</th>
               <th>H-JEPA / HWM (Repro / Pub.)</th>
               <th>Zoom-JEPA v2 (Frozen 1-Lvl · 0-Graph)</th>
               <th>Key Verified Margins</th>
@@ -720,20 +720,20 @@
           </thead>
           <tbody>
             <tr>
-              <td><strong>Push-T</strong><span class="sub-note">h=75, n=100, 2k eps</span></td>
+              <td><strong>Push-T</strong><span class="sub-note">h=75, n=100, 4k &amp; 2k</span></td>
               <td class="num">16.0%</td>
-              <td class="num"><strong>57.0%</strong> ShortHops (k=8) <span class="sub-note">58.0% (k=1) · 48.0% NV (50k)</span></td>
+              <td class="num"><strong>60.0%</strong> re-impl. (k=8, 4k, 101k) <span class="sub-note">57.0% (2k) · 58.0% (k=1, 2k) · 48.0% NV</span></td>
               <td>—</td>
-              <td class="num"><span class="best">67.3 &plusmn; 1.9%</span><span class="sub-note">Strict RH=5 (s42): 61.0%</span></td>
-              <td>+51.3 pp vs. Flat (<em>p</em>=2.53e-16)<span class="sub-note"><strong>+10.3 pp</strong> adaptive vs. 1-seed k=8 (<em>t p</em>=0.0408; RH5 +4.0 NS)</span></td>
+              <td class="num"><span class="best">70.3 &plusmn; 1.5%</span> (4k)<span class="sub-note">67.3 &plusmn; 1.9% (2k) · Strict RH=5 (s42, 2k): 61.0%</span></td>
+              <td>+54.3 pp vs. Flat (<em>p</em>=3.34e-19)<span class="sub-note"><strong>+10.3 pp</strong> 4k adaptive vs. re-impl. 4k (<em>t p</em>=0.0490, W <em>p</em>=0.214)</span></td>
             </tr>
             <tr class="highlight-row">
-              <td><strong>TwoRoom</strong><span class="sub-note">h=75, n=100, 2k eps</span></td>
+              <td><strong>TwoRoom</strong><span class="sub-note">h=75, n=100, 4k &amp; 2k</span></td>
               <td class="num">30.0%<span class="sub-note">Fresh: 31.0%</span></td>
-              <td class="num"><strong>65.0%</strong> ShortHops (k=8)<span class="sub-note">76.0% (k=1) · Fresh k=8: 69.0%</span></td>
+              <td class="num"><strong>71.0%</strong> re-impl. (k=8, 4k, 76k)<span class="sub-note">Fresh 4k: 62.0% · 2k: 65.0% orig / 69.0% fresh</span></td>
               <td>—</td>
-              <td class="num"><span class="best">82.0 &plusmn; 1.7%</span> (orig)<span class="sub-note"><span class="best">83.3 &plusmn; 1.2%</span> (fresh unseen)</span></td>
-              <td><strong>+17.0 pp</strong> orig vs. k=8 (<em>p</em>=0.00130)<span class="sub-note"><strong>+14.3 pp</strong> unseen split_seed=1337 (<em>p</em>=0.00432)</span></td>
+              <td class="num"><span class="best">81.7 &plusmn; 0.9%</span> (4k orig; 2k: 82.0%)<span class="sub-note"><span class="best">89.0 &plusmn; 1.2%</span> (4k fresh; 2k: 83.3%)</span></td>
+              <td><strong>+10.7 pp</strong> 4k orig (<em>t p</em>=0.0236, W <em>p</em>=0.0255)<span class="sub-note"><strong>+27.0 pp</strong> 4k unseen s1337 (<em>p</em>=1.04e-6, W <em>p</em>=4.15e-6)</span></td>
             </tr>
             <tr>
               <td><strong>Visual AntMaze</strong><span class="sub-note">3-seed, 350 st, RH=2</span></td>
@@ -746,10 +746,10 @@
             <tr class="highlight-row">
               <td><strong>OGBench-Cube</strong><span class="sub-note">H-JEPA 20-st pickup, bs=1</span></td>
               <td class="num">23.3 &plusmn; 2.4% (RH2)<span class="sub-note">26.7 &plusmn; 1.8% (RH1)</span></td>
-              <td class="num"><strong>53.3 &plusmn; 4.1%</strong> Adapt (k=8 NV, RH2)<span class="sub-note"><strong>62.7%</strong> (k=8 NV, RH1) · 18.0% (h5/m2, 2.2% wp) · <span class="bad">5.3%</span> TV</span></td>
+              <td class="num"><strong>53.3 &plusmn; 4.1%</strong> Adapt (k=8 NV, RH2)<span class="sub-note"><strong>62.7%</strong> (k=8 NV, RH1) · 18.0% (h5/m2: 2.2% wp, flat) · <span class="bad">5.3%</span> TV</span></td>
               <td class="num">H-JEPA-4: 54.0% (RH2)<span class="sub-note">31.3% (RH1) &middot; Pub: 62.7%</span></td>
               <td class="num"><span class="best">73.3 &plusmn; 2.7%</span> (RH2)<span class="sub-note"><span class="best">80.0 &plusmn; 3.1%</span> (RH1)</span></td>
-              <td><strong>+20.0 pp</strong> matched RH2 (<em>p</em>=0.000437)<span class="sub-note"><strong>+17.3 pp</strong> matched RH1 (<em>p</em>=0.000333, 1.35&times; faster)</span></td>
+              <td>Adapt k=8 &gt;2&times; Flat; Zoom adds <strong>+20.0 pp</strong> RH2 (<em>p</em>=0.000437)<span class="sub-note">&amp; <strong>+17.3 pp</strong> RH1 (<em>p</em>=0.000333, sign <em>p</em>=0.000277, 1.35&times; faster)</span></td>
             </tr>
             <tr class="highlight-row">
               <td><strong>FourRoom Distractors</strong><span class="sub-note">3-seed, 210 st, d1</span></td>
@@ -782,14 +782,14 @@
         <div class="finding-card">
           <h3>Two Hard-Won Methodological Safeguards</h3>
           <p>
-            <span class="badge-inline badge-pos">+50.0 pp Zero-Retrain + 83.3% Unseen</span>
+            <span class="badge-inline badge-pos">+50.0 pp Zero-Retrain + 89.0% Unseen (4k)</span>
             <span class="badge-inline badge-neg">90.7% False GD Vetoes (H=2 Cube)</span>
           </p>
           <p>
-            <strong>Geodesic scale compression &amp; unseen confirmation:</strong> Denser TwoRoom data shrank <em>d<sub>&theta;</sub></em>'s random-pair diameter (6.12 &rarr; 4.28), causing inverted data scaling (33.0% on 100% data &lt; 69.0% on 25%) until calibrating thresholds to 0.55&thinsp;d&#772;<sub>&theta;,rand</sub> vaulted the exact same checkpoint <strong>33.0% &rarr; 83.0%</strong>. On a brand-new, strictly disjoint 100-episode TwoRoom split (<code>split_seed=1337</code>, zero retraining), saved Zoom-JEPA v2 reaches <strong>83.3 &plusmn; 1.2%</strong> vs. <strong>69.0%</strong> verbatim k=8 ShortHops (<em>p</em>=0.00432) and 31.0% Flat.
+            <strong>Geodesic scale compression &amp; unseen 2k/4k confirmation:</strong> Denser TwoRoom data shrank <em>d<sub>&theta;</sub></em>'s random-pair diameter (6.12 &rarr; 4.28), causing inverted data scaling (33.0% on 100% data &lt; 69.0% on 25%) until calibrating thresholds to 0.55&thinsp;d&#772;<sub>&theta;,rand</sub> vaulted the exact same checkpoint <strong>33.0% &rarr; 83.0%</strong>. On a brand-new, strictly disjoint 100-episode TwoRoom split (<code>split_seed=1337</code>, zero retraining), saved Zoom-JEPA v2 reaches <strong>83.3 &plusmn; 1.2%</strong> (2k) vs. <strong>69.0%</strong> <code>ShortHops (re-impl., k=8, 2k)</code> (<em>p</em>=0.00432) and <strong>89.0 &plusmn; 1.2%</strong> (4k) vs. <strong>62.0%</strong> <code>ShortHops (re-impl., k=8, 4k)</code> (<em>p</em>=1.04e-6) and 31.0% Flat.
           </p>
           <p>
-            <strong>3-Way ShortHops / ShortHops-Adapt Veto &amp; k=8 Audit:</strong> Verbatim k=8 attachment + d<sub>g</sub>/d<sub>1</sub> charging doubled Cube ShortHops-Adapt No-Veto (26.7% &rarr; 53.3% at RH=2; 62.7% at matched RH=1), lifted matched AntMaze (hop=4) to 83.3%, and raised FourRoom True Veto to 100.0% (84.3 st), yet under our unregularized 2-step (H=2, <code>action_cost_weight=0</code>) 3D Cube <code>GradientSolver</code> setup, AdamW still exploits predictor blind spots (90.7% false vetoes, collapsing Cube True Veto to 5.3%; contrast Table 7 of Oved &amp; Wolf, 2026, where their hop planner works cleanly with H-JEPA's <code>GradientSolver</code> on Push-T at 56.0% vs. 42.7% flat).
+            <strong>3-Way ShortHops / ShortHops-Adapt Veto &amp; k=8 Audit:</strong> Upgrading <code>ShortHops-Adapt</code> to k=8 attachment + d<sub>g</sub>/d<sub>1</sub> charging more than doubled Flat Cube planning (23.3% &rarr; 53.3% at RH=2; 26.7% &rarr; 62.7% at RH=1), lifted matched AntMaze (hop=4) to 83.3%, and raised FourRoom True Veto to 100.0% (84.3 st). On 20-step Cube goals, the published h=5, m=2 trigger fires waypoints on only 2.2% (10/450) of steps and reduces to direct H=4 flat planning (18.0%), while under our unregularized 2-step (H=2, <code>action_cost_weight=0</code>) 3D Cube <code>GradientSolver</code> setup, AdamW exploits predictor blind spots (90.7% false vetoes, collapsing Cube True Veto to 5.3%; contrast Table 7 of Oved &amp; Wolf, 2026, where their hop planner works cleanly with H-JEPA's <code>GradientSolver</code> on Push-T at 56.0% vs. 42.7% flat).
           </p>
         </div>
       </div>
@@ -799,7 +799,7 @@
     <section id="figures">
       <h2 class="sec-title">Visual Walkthrough of All 6 Figures</h2>
       <p class="sec-lead">
-        Every figure is generated programmatically from <code>results/</code> and cross-verified against <code>paper/verified_facts.json</code> via <code>python paper/make_figures.py</code>. Click any figure to zoom.
+        Every figure is generated programmatically from <code>results/</code> and cross-verified against <code>paper/verified_facts.json</code> (42 assertions) via <code>python paper/make_figures.py</code>. Click any figure to zoom.
       </p>
 
       <div class="fig-stack">
@@ -825,7 +825,7 @@
             <img src="figures/fig2_five_benchmark_sweep.png" alt="Figure 2: Master 5-Benchmark Evaluation Sweep" loading="lazy" data-zoom />
           </div>
           <div class="fig-caption">
-            Complete comparison across Push-T (h=75), TwoRoom (h=75), Visual AntMaze, OGBench-Cube (strict RH=2 &amp; matched RH=1), and FourRoom Distractors. ShortHops / ShortHops-Adapt bars plot each domain's <em>stronger matched valid variant</em> (with explicit RH=2 tag on Cube); diamonds mark published H-JEPA/HWM 3-seed means.
+            Complete comparison across matched 4,000-episode Push-T (h=75, 70.3% vs. 60.0% ShortHops re-impl.) and TwoRoom (h=75, 81.7% vs. 71.0%), Visual AntMaze, OGBench-Cube (strict RH=2 &amp; matched RH=1), and FourRoom Distractors. ShortHops re-impl. / ShortHops-Adapt bars plot each domain's <em>stronger matched valid variant</em> (with explicit RH=2 tag on Cube); diamonds mark published H-JEPA/HWM 3-seed means.
           </div>
         </article>
 
@@ -838,7 +838,7 @@
             <img src="figures/fig3_causal_mechanisms.png" alt="Figure 3: Causal Mechanisms" loading="lazy" data-zoom />
           </div>
           <div class="fig-caption">
-            <strong>(a)</strong> Four symmetrical RH=2 vs. RH=1 replanning pairs on OGBench-Cube (Flat LeWM 23.3/26.7%, ShortHops-Adapt k=8 NV 53.3/62.7%, H-JEPA-4 54.0/31.3%, Zoom-JEPA 73.3/80.0%): matching RH=1 drops H-JEPA-4 by &minus;22.7 pp while Zoom-JEPA beats matched ShortHops-Adapt by +17.3 pp (1.35&times; faster). <strong>(b)</strong> Across all 5 benchmarks, multimodal Flow Matching outperforms deterministic MSE by +8.0 to +13.3 pp on every non-ceiling task.
+            <strong>(a)</strong> Four symmetrical RH=2 vs. RH=1 replanning pairs on OGBench-Cube (Flat LeWM 23.3/26.7%, ShortHops-Adapt k=8 NV 53.3/62.7%, H-JEPA-4 54.0/31.3%, Zoom-JEPA 73.3/80.0%): matching RH=1 drops H-JEPA-4 by &minus;22.7 pp while Zoom-JEPA beats matched ShortHops-Adapt by +17.3 pp (1.35&times; faster). <strong>(b)</strong> Across all 5 benchmarks, multimodal Flow Matching outperforms deterministic MSE by +8.0 to +13.3 pp on every non-ceiling task (4-for-4 non-ceiling).
           </div>
         </article>
 
@@ -864,7 +864,7 @@
             <img src="figures/fig5_methodology_lessons.png" alt="Figure 5: Methodological Audits" loading="lazy" data-zoom />
           </div>
           <div class="fig-caption">
-            <strong>(a)</strong> Inverted data scaling on TwoRoom (33.0% on 100% data vs. 69.0% on 25%) cured by +50.0 pp with zero retraining via offline negative-pair scale calibration (dashed line: verbatim k=8 ShortHops 65.0%), plus unseen held-out confirmation on <code>split_seed=1337</code> (83.3 &plusmn; 1.2% vs. 69.0% ShortHops k=8 and 31.0% Flat). <strong>(b)</strong> 3-way ShortHops / ShortHops-Adapt veto audit across the four non-saturated benchmarks: matched k=1, h4 triplets on AntMaze (50.7/87.3/79.3%) and FourRoom (94.0/96.0/98.7%, +2.7 pp; k=8, h5 TV reaches 100.0%), Push-T h=25 (70.0/71.0/83.0%, +12.0 pp), and OGBench-Cube (29.3* k=1 Proxy / 53.3% k=8 NV / 5.3% k=8 TV under our unregularized H=2 solver; Table 6 covers all five).
+            <strong>(a)</strong> Inverted data scaling on TwoRoom (33.0% on 100% data vs. 69.0% on 25%) cured by +50.0 pp with zero retraining via offline negative-pair scale calibration (dashed line: ShortHops re-impl. 2k 65.0%), plus unseen held-out confirmation on <code>split_seed=1337</code> (2k: 83.3 &plusmn; 1.2% vs. 69.0% re-impl. 2k; 4k: 89.0 &plusmn; 1.2% vs. 62.0% re-impl. 4k and 31.0% Flat). <strong>(b)</strong> 3-way ShortHops / ShortHops-Adapt veto audit across the four non-saturated benchmarks: matched k=1, h4 triplets on AntMaze (50.7/87.3/79.3%) and FourRoom (94.0/96.0/98.7%, +2.7 pp; k=8, h5 TV reaches 100.0%), Push-T h=25 (70.0/71.0/83.0%, +12.0 pp), and OGBench-Cube (29.3* k=1 Proxy / 53.3% k=8 NV / 5.3% k=8 TV under our unregularized H=2 solver; Table 6 covers all five).
           </div>
         </article>
 
@@ -877,7 +877,7 @@
             <img src="figures/fig6_qualitative_rollouts.png" alt="Figure 6: Qualitative Rollouts" loading="lazy" data-zoom />
           </div>
           <div class="fig-caption">
-            Initial state, target goal image, Flat LeWM final frame, and Zoom-JEPA final frame across Push-T (31 steps), Visual AntMaze (291 steps), OGBench-Cube (13 steps), and FourRoom Distractors (98 steps).
+            Initial state, target goal image, Flat LeWM final frame, and Zoom-JEPA final frame across Push-T (4k, 60 steps), Visual AntMaze (261 steps vs. Flat 9.4 m), OGBench-Cube (14 steps), and FourRoom Distractors (127 steps).
           </div>
         </article>
       </div>
@@ -931,7 +931,7 @@
               <td>Frozen 1-Lvl (0-train)</td>
               <td>O(N) (304k–500k)</td>
               <td class="num"><strong>87.3 &plusmn; 3.5%</strong> (k=1, h4 NV)<span class="sub-note"><strong>83.3 &plusmn; 3.7%</strong> (k=8, h4 NV)</span></td>
-              <td class="num">53.3 &plusmn; 4.1% (k=8 NV, RH2)<span class="sub-note"><strong>62.7%</strong> (RH1) · 18.0% (h5/m2, 2.2% wp)</span></td>
+              <td class="num">53.3 &plusmn; 4.1% (k=8 NV, RH2)<span class="sub-note"><strong>62.7%</strong> (RH1) · 18.0% (h5/m2: 2.2% wp, flat)</span></td>
               <td class="num"><strong>100.0 &plusmn; 0.0%</strong> (k=8, h5 TV)</td>
             </tr>
             <tr>

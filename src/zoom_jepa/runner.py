@@ -822,7 +822,8 @@ def execute_zoom_jepa_hardening(
     out_dir.mkdir(parents=True, exist_ok=True)
     v1_sum = json.loads((Path(out_root) / f"zoom_jepa_{env_key}_v1" / "summary.json").read_text(encoding="utf-8"))
 
-    cache = torch.load(ds_root / f"{env_key}_lewm_latents.pt", map_location="cpu", weights_only=False)
+    latents_filename = str(job_spec.get("latents_filename") or f"{env_key}_lewm_latents.pt")
+    cache = torch.load(ds_root / latents_filename, map_location="cpu", weights_only=False)
     train_eps = np.asarray(cache["train_eps"], dtype=np.int64)
     test_eps = np.asarray(cache["test_eps"], dtype=np.int64)
     z_train = cache["z_train"].float()
@@ -834,9 +835,18 @@ def execute_zoom_jepa_hardening(
     d_rand_ref = float(cache["d_rand"])
     sat_ratio = float(cache["sat_ratio"])
 
-    eval_episodes = list(v1_sum["eval_episodes"])[:num_eval]
-    eval_starts = list(v1_sum["eval_starts"])[:num_eval]
-    assert set(eval_episodes).isdisjoint(set(train_eps.tolist())), "LEAKAGE!"
+    orig_test_set = set(test_eps.tolist()) | set(int(e) for e in v1_sum["eval_episodes"])
+    eval_from_run = job_spec.get("eval_episodes_from_run")
+    if eval_from_run:
+        ref_sum = json.loads((Path(out_root) / str(eval_from_run) / "summary.json").read_text(encoding="utf-8"))
+        eval_episodes = list(ref_sum["fresh_eval_episodes"])[:num_eval]
+        eval_starts = list(ref_sum["fresh_eval_starts"])[:num_eval]
+        assert set(eval_episodes).isdisjoint(orig_test_set), "LEAKAGE: fresh eval_episodes overlaps orig_test_set!"
+    else:
+        eval_episodes = list(v1_sum["eval_episodes"])[:num_eval]
+        eval_starts = list(v1_sum["eval_starts"])[:num_eval]
+    assert set(eval_episodes).isdisjoint(set(train_eps.tolist())), "LEAKAGE: eval_episodes overlaps train_eps!"
+    assert set(train_eps.tolist()).isdisjoint(orig_test_set), "LEAKAGE: train_eps overlaps orig_test_set!"
 
     swm_cache = Path("/tmp/swm_cache")
     swm_ds_dir = swm_cache / "datasets"
@@ -853,6 +863,13 @@ def execute_zoom_jepa_hardening(
     lewm_model = load_official_lewm(env_key, ckpts_root, device=device)
 
     extra: dict[str, Any] = {
+        "latents_filename": latents_filename,
+        "n_train_eps": int(len(train_eps)),
+        "n_train_blocks": int(len(z_train)),
+        "n_eval_eps": int(len(eval_episodes)),
+        "eval_episodes_source": str(eval_from_run) if eval_from_run else f"zoom_jepa_{env_key}_v1",
+        "disjoint_from_train_verified": True,
+        "disjoint_from_orig_test_verified": True,
         "d1_ref": round(d1_ref, 4),
         "d_rand_ref": round(d_rand_ref, 4),
         "sat_ratio": round(sat_ratio, 4),
@@ -1042,7 +1059,12 @@ def execute_zoom_jepa_hardening(
         # Unified Zoom-JEPA v2 (`rev_leak = 0.05`, single self-calibrated rule!)
         from zoom_jepa.models import ConditionalMidpointFlow, QuasimetricStepDistance
 
-        w_cache = out_dir / f"zoom_v2_unified_{env_key}_rl{int(round(rev_leak*100))}_s{seed}.pt"
+        load_ckpt_from_run = job_spec.get("load_ckpt_from_run")
+        if load_ckpt_from_run:
+            w_cache = Path(out_root) / str(load_ckpt_from_run) / f"zoom_v2_unified_{env_key}_rl{int(round(rev_leak*100))}_s{seed}.pt"
+            assert w_cache.exists(), f"Missing requested saved checkpoint: {w_cache}"
+        else:
+            w_cache = out_dir / f"zoom_v2_unified_{env_key}_rl{int(round(rev_leak*100))}_s{seed}.pt"
         if w_cache.exists():
             ck = torch.load(w_cache, map_location="cpu", weights_only=False)
             D = int(z_train.shape[-1])
@@ -1051,7 +1073,12 @@ def execute_zoom_jepa_hardening(
             flow = ConditionalMidpointFlow(latent_dim=D).to(device).eval()
             flow.load_state_dict(ck["flow_state"])
             qm_logs, flow_logs = dict(ck["qm_logs"]), dict(ck["flow_logs"])
-            extra["train"] = {"qm": qm_logs, "flow": flow_logs, "loaded_from_cache": True}
+            extra["train"] = {
+                "qm": qm_logs,
+                "flow": flow_logs,
+                "loaded_from_cache": True,
+                "ckpt_path": str(w_cache),
+            }
         else:
             t_tr = time.perf_counter()
             val_eps_list = [z_test[ep_test == e] for e in test_eps[:64].tolist()]
@@ -1073,6 +1100,8 @@ def execute_zoom_jepa_hardening(
         h_min_val = 5 if strict_rh5 else 2
         extra["rev_leak"] = rev_leak
         extra["strict_rh5"] = strict_rh5
+        extra["qm_d_rand_train"] = round(qm_d_rand, 4)
+        extra["h_max_self_cal"] = round(float(min(5.5, 0.55 * qm_d_rand)), 4)
         factory = lambda i: ZoomJEPAPlanner(
             qm, flow,
             d1_ref=d1_ref, d_rand_ref=d_rand_ref, qm_d_rand=qm_d_rand,
@@ -1104,7 +1133,17 @@ def execute_zoom_jepa_hardening(
             flush=True,
         )
 
-    summary = {"run_id": run_id, "env_key": env_key, "arm": arm, "seed": seed, **extra, "results": results, "wall_s": round(time.perf_counter() - t0, 2)}
+    summary = {
+        "run_id": run_id,
+        "env_key": env_key,
+        "arm": arm,
+        "seed": seed,
+        "eval_episodes": eval_episodes,
+        "eval_starts": eval_starts,
+        **extra,
+        "results": results,
+        "wall_s": round(time.perf_counter() - t0, 2),
+    }
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     return summary
 

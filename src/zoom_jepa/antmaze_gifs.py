@@ -55,6 +55,22 @@ def _load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageF
     return ImageFont.load_default()
 
 
+def _fit_font(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    max_width: float,
+    start_size: int = 13,
+    min_size: int = 9,
+    bold: bool = True,
+) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    """Shrink font cleanly until `text` fits strictly within `max_width` pixels (zero border clipping)."""
+    for sz in range(int(start_size), int(min_size) - 1, -1):
+        fnt = _load_font(sz, bold=bold)
+        if draw.textlength(text, font=fnt) <= max_width:
+            return fnt
+    return _load_font(min_size, bold=bold)
+
+
 def _to_rgb_uint8(arr: Any) -> np.ndarray:
     """Safely deep-copy any `(H,W,3)` or `(3,H,W)` image buffer into contiguous uint8 RGB."""
     a = arr.detach().cpu().numpy() if torch.is_tensor(arr) else np.asarray(arr)
@@ -371,9 +387,9 @@ def compose_4panel_antmaze_gif(
 
     palette = [
         ((239, 68, 68), "Flat LeWM (H=23)"),
-        ((245, 158, 11), "ShortHops (500k Graph)"),
+        ((245, 158, 11), "ShortHops-Adapt (k=8, 500k)"),
         ((168, 85, 247), "H-JEPA-3 (3-Level)"),
-        ((16, 185, 129), "Zoom-JEPA v3 (Ours, 0-Graph)"),
+        ((16, 185, 129), "Zoom-JEPA v3 (0-Graph)"),
     ]
 
     T_max = max(len(r["frames"][slot_idx]) for r in panel_records)
@@ -396,7 +412,7 @@ def compose_4panel_antmaze_gif(
         draw.rectangle([0, 0, W_tot, header_h], fill=(17, 24, 39))
         draw.text(
             (gap, 8),
-            f"Visual AntMaze-Medium  ·  Official Task #{task_idx:02d}  (100% Same 25k Training Episodes)",
+            f"Visual AntMaze-Medium  ·  Official Task #{task_idx:02d}  (350-Step Budget)",
             fill=(241, 245, 249),
             font=font_title,
         )
@@ -430,7 +446,8 @@ def compose_4panel_antmaze_gif(
             g_xy = rec["goal_xys"][slot_idx]
             dist_m = float(np.linalg.norm(cur_xy - g_xy))
 
-            draw.text((px0 + 10, py0 + 6), label, fill=accent, font=font_panel)
+            lbl_font = _fit_font(draw, label, panel_w - 20, start_size=14, min_size=10, bold=True)
+            draw.text((px0 + 10, py0 + 6), label, fill=accent, font=lbl_font)
             if is_solved_now:
                 status_txt = f"SOLVED @ step {solved_at}!"
                 status_col = (52, 211, 153)
@@ -528,6 +545,7 @@ def render_antmaze_comparison_gifs(
     task_indices: list[int],
     seed: int = 42,
     eval_budget: int = 350,
+    gif_subdir: str = "gifs",
     device: str = "cuda",
 ) -> dict[str, Any]:
     """Record 4 arms on `task_indices` (reusing cached seed-42 weights!) and compose 4-panel animated GIFs."""
@@ -542,7 +560,7 @@ def render_antmaze_comparison_gifs(
     ds_root = Path(datasets_root)
     ck_root = Path(ckpts_root)
     res_root = Path(results_root)
-    gif_dir = res_root / "gifs"
+    gif_dir = res_root / gif_subdir
     gif_dir.mkdir(parents=True, exist_ok=True)
     eval_trajs = ds_root / "eval_trajs/ant/expert_grid_d3_n50.pt"
     n_tasks = len(task_indices)
@@ -607,7 +625,9 @@ def render_antmaze_comparison_gifs(
     wrap_sh = AntMazeSubgoalSolver(
         hjepa_model=lewm_model,
         inner_solver=inner_sh,
-        planner_factory=lambda i: _FastShortHopsAntPlanner(graph, hop_h=4, margin_m=2, horizon=4, device=device),
+        planner_factory=lambda i: _FastShortHopsAntPlanner(
+            graph, hop_h=4, margin_m=2, horizon=4, veto_mode="none", attach_k=8, charge_goal_dist=True, device=device
+        ),
         goal_level=1,
         fixed_horizon=4,
         device=device,

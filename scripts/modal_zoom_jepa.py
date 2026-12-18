@@ -437,8 +437,40 @@ def run_zoom_jepa_hardening_remote(job_spec: dict[str, Any]) -> dict[str, Any]:
     return res
 
 
+@app.function(gpu="A100-40GB", cpu=8, memory=49152, image=image, volumes={VOLUME_MOUNT: vol}, timeout=7200)
+def encode_lewm_latents_4k_remote(
+    env_key: str,
+    max_train_eps: int = 4000,
+    extra_exclude_eps: list[int] | None = None,
+    split_seed: int = 42,
+    out_filename: str | None = None,
+) -> dict[str, Any]:
+    """Extend cached 2k official LeWM latents to 4,000 strictly disjoint training episodes into a NEW `.pt` file."""
+    _prep_remote()
+    vol.reload()
+    from zoom_jepa.lewm_bridge import encode_and_cache_lewm_latents_4k
+
+    try:
+        res = encode_and_cache_lewm_latents_4k(
+            env_key=env_key,
+            datasets_root=f"{VOLUME_MOUNT}/datasets/lewm_official",
+            ckpts_root=f"{VOLUME_MOUNT}/checkpoints/lewm_official",
+            max_train_eps=max_train_eps,
+            extra_exclude_eps=extra_exclude_eps,
+            split_seed=split_seed,
+            out_filename=out_filename,
+        )
+    finally:
+        vol.commit()
+    return res
+
+
 @app.function(gpu="A100-40GB", cpu=8, memory=49152, image=image, volumes={VOLUME_MOUNT: vol}, timeout=1800)
-def render_comparison_gifs_remote(env_key: str, episode_specs: list[dict[str, Any]]) -> dict[str, Any]:
+def render_comparison_gifs_remote(
+    env_key: str,
+    episode_specs: list[dict[str, Any]],
+    use_4k: bool = False,
+) -> dict[str, Any]:
     """Render 4-panel animated comparison GIFs (`Goal | Flat | ShortHops | Zoom-JEPA v2`) on exact paired 75-step episodes."""
     _prep_remote()
     vol.reload()
@@ -450,6 +482,7 @@ def render_comparison_gifs_remote(env_key: str, episode_specs: list[dict[str, An
         datasets_root=f"{VOLUME_MOUNT}/datasets/lewm_official",
         ckpts_root=f"{VOLUME_MOUNT}/checkpoints/lewm_official",
         out_root=f"{VOLUME_MOUNT}/results/zoom_jepa",
+        use_4k=use_4k,
     )
     vol.commit()
     return res
@@ -483,9 +516,20 @@ def _cli() -> None:
     p_hd.add_argument("--jobs-file", required=True)
     p_hd.add_argument("--out-dir", default="results/zoom_jepa")
     p_hd.add_argument("--manifest-name", default="hardening_manifest.json")
+    p_hd.add_argument("--wave", choices=["all", "1", "2"], default="all")
+
+    p_en4 = sub.add_parser("encode-4k")
+    p_en4.add_argument("--envs", nargs="+", default=["pusht", "tworoom"], choices=["pusht", "tworoom"])
+    p_en4.add_argument("--max-train-eps", type=int, default=4000)
+    p_en4.add_argument("--split-seed", type=int, default=42)
+    p_en4.add_argument("--tworoom-fresh-summary", default="results/zoom_jepa/tworoom_fresh_heldout_h75/summary.json")
+    p_en4.add_argument("--out-json", default="results/zoom_jepa/encode_4k_manifest.json")
 
     p_gif = sub.add_parser("render-gifs")
     p_gif.add_argument("--out-dir", default="results/zoom_jepa/gifs")
+
+    p_gif2 = sub.add_parser("render-gifs-v2")
+    p_gif2.add_argument("--out-dir", default="results/gifs_v2")
 
     args = ap.parse_args()
     if args.cmd == "stage":
@@ -549,25 +593,92 @@ def _cli() -> None:
                 (r_dir / "summary.json").write_text(json.dumps(r, indent=2), encoding="utf-8")
                 print(f"[OK] {r['run_id']} wall={r['wall_s']}s", flush=True)
         print(f"V2_AUDIT_DONE wall={round(time.perf_counter() - t0, 2)}s")
+    elif args.cmd == "encode-4k":
+        fresh_excl_tworoom: list[int] = []
+        if "tworoom" in args.envs:
+            fsum_p = Path(args.tworoom_fresh_summary)
+            assert fsum_p.exists(), f"Missing TwoRoom fresh summary for leakage exclusion: {fsum_p}"
+            fsum = json.loads(fsum_p.read_text(encoding="utf-8"))
+            fresh_excl_tworoom = [int(e) for e in fsum["fresh_eval_episodes"]]
+            assert len(fresh_excl_tworoom) == 100, f"Expected 100 fresh eval eps, got {len(fresh_excl_tworoom)}"
+        with app.run():
+            futs = [
+                encode_lewm_latents_4k_remote.spawn(
+                    e,
+                    int(args.max_train_eps),
+                    fresh_excl_tworoom if e == "tworoom" else [],
+                    int(args.split_seed),
+                    f"lewm_{e}_latents_4k.pt",
+                )
+                for e in args.envs
+            ]
+            rep = {e: f.get() for e, f in zip(args.envs, futs)}
+        out_p = Path(args.out_json)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(json.dumps(rep, indent=2), encoding="utf-8")
+        print(json.dumps(rep, indent=2))
     elif args.cmd == "harden":
         jobs = json.loads(Path(args.jobs_file).read_text(encoding="utf-8"))
         out_dir = Path(args.out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
         t0 = time.perf_counter()
+        job_ids = {str(j.get("run_id") or "") for j in jobs}
+        wave1 = [j for j in jobs if str(j.get("load_ckpt_from_run") or "") not in job_ids]
+        wave2 = [j for j in jobs if str(j.get("load_ckpt_from_run") or "") in job_ids]
+        waves_to_run = (
+            [(1, wave1), (2, wave2)]
+            if args.wave == "all"
+            else ([(1, wave1)] if args.wave == "1" else [(2, wave2)])
+        )
+        results = []
         with app.run():
-            futs = [run_zoom_jepa_hardening_remote.spawn(j) for j in jobs]
-            results = []
-            for j, f in zip(jobs, futs):
-                r = f.get()
-                results.append(r)
-                rid = str(r.get("run_id") or j.get("run_id") or "harden")
-                r_dir = out_dir / rid
-                r_dir.mkdir(parents=True, exist_ok=True)
-                (r_dir / "summary.json").write_text(json.dumps(r, indent=2), encoding="utf-8")
-                print(f"[OK] {rid} wall={r.get('wall_s')}s", flush=True)
+            for w_idx, wave in waves_to_run:
+                if not wave:
+                    continue
+                print(f"[harden] Launching Wave {w_idx} ({len(wave)} parallel jobs)...", flush=True)
+                futs = [run_zoom_jepa_hardening_remote.spawn(j) for j in wave]
+                for j, f in zip(wave, futs):
+                    r = f.get()
+                    results.append(r)
+                    rid = str(r.get("run_id") or j.get("run_id") or "harden")
+                    r_dir = out_dir / rid
+                    r_dir.mkdir(parents=True, exist_ok=True)
+                    (r_dir / "summary.json").write_text(json.dumps(r, indent=2), encoding="utf-8")
+                    print(f"[OK] {rid} wall={r.get('wall_s')}s", flush=True)
         man = {"wall_s": round(time.perf_counter() - t0, 2), "jobs": len(jobs), "summaries": results}
         (out_dir / args.manifest_name).write_text(json.dumps(man, indent=2), encoding="utf-8")
         print(f"HARDEN_DONE ok={len(results)}/{len(jobs)} wall={man['wall_s']}s")
+    elif args.cmd == "render-gifs-v2":
+        out_dir = Path(args.out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        specs_by_env = {
+            "pusht": [{"tag": "both_beat_flat", "ep_id": 1410, "start_step": 36, "slot": 3}],
+            "tworoom": [{"tag": "both_beat_flat", "ep_id": 446, "start_step": 2, "slot": 0}],
+        }
+        t0 = time.perf_counter()
+        manifest: dict[str, Any] = {}
+        with app.run():
+            futs = {
+                e: render_comparison_gifs_remote.spawn(e, eps, True)
+                for e, eps in specs_by_env.items()
+            }
+            for e, fut in futs.items():
+                r = fut.get()
+                saved = []
+                for item in r["rendered"]:
+                    gif_b = item.pop("gif_bytes")
+                    png_b = item.pop("png_bytes")
+                    g_dst = out_dir / f"{e}_rollout.gif"
+                    p_dst = out_dir / f"{e}_rollout_final.png"
+                    g_dst.write_bytes(gif_b)
+                    p_dst.write_bytes(png_b)
+                    item["local_gif"] = str(g_dst)
+                    item["local_png"] = str(p_dst)
+                    saved.append(item)
+                manifest[e] = {"wall_s": r["wall_s"], "items": saved}
+                print(f"[GIF-v2 OK] {e} wall={r['wall_s']}s outcomes={saved[0]['outcomes']} steps={saved[0]['steps_used']}", flush=True)
+        (out_dir / "lewm_2d_gif_manifest_v2.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        print(f"RENDER_GIFS_V2_DONE wall={round(time.perf_counter() - t0, 2)}s")
     elif args.cmd == "render-gifs":
         out_dir = Path(args.out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)

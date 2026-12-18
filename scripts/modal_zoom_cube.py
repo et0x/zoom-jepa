@@ -301,6 +301,7 @@ def render_cube_gifs_remote(
     eval_budget: int = 30,
     zoom_receding_horizon: int = 2,
     zoom_adaptive: bool = False,
+    gif_subdir: str = "gifs",
 ) -> dict[str, Any]:
     """Record 4 arms side-by-side on `OGBench-Cube` showcase tasks and render 4-panel HD animated GIFs."""
     _prep_remote()
@@ -317,6 +318,7 @@ def render_cube_gifs_remote(
             eval_budget=int(eval_budget),
             zoom_receding_horizon=int(zoom_receding_horizon),
             zoom_adaptive=bool(zoom_adaptive),
+            gif_subdir=str(gif_subdir),
         )
     finally:
         vol.commit()
@@ -361,6 +363,7 @@ def _cli() -> None:
     p_gf.add_argument("--eval-budget", type=int, default=30)
     p_gf.add_argument("--zoom-rh", type=int, default=2)
     p_gf.add_argument("--zoom-adaptive", action="store_true")
+    p_gf.add_argument("--gif-subdir", default="gifs")
     p_gf.add_argument("--out-dir", default="results/zoom_cube/gifs")
 
     p_rn = sub.add_parser("run")
@@ -386,15 +389,15 @@ def _cli() -> None:
     elif args.cmd == "gifs":
         with app.run():
             rep = render_cube_gifs_remote.remote(
-                list(args.tasks), args.seed, args.eval_budget, args.zoom_rh, bool(args.zoom_adaptive)
+                list(args.tasks), args.seed, args.eval_budget, args.zoom_rh, bool(args.zoom_adaptive), args.gif_subdir
             )
         out_dir = Path(args.out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
-        (out_dir / "gif_manifest.json").write_text(json.dumps(rep, indent=2), encoding="utf-8")
+        (out_dir / "cube_gif_manifest.json").write_text(json.dumps(rep, indent=2), encoding="utf-8")
         for g in rep.get("gifs", []):
             for key in ("gif_name", "final_png_name"):
                 fname = g[key]
-                raw = b"".join(vol.read_file(f"results/zoom_cube/gifs/{fname}"))
+                raw = b"".join(vol.read_file(f"results/zoom_cube/{args.gif_subdir}/{fname}"))
                 (out_dir / fname).write_bytes(raw)
                 print(f"[downloaded] {out_dir / fname} ({len(raw) / 1e6:.2f} MB)", flush=True)
         print(json.dumps(rep, indent=2))
