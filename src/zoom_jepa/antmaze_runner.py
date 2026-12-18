@@ -519,6 +519,8 @@ class _FastShortHopsAntPlanner:
         margin_m: int = 2,
         horizon: int = 4,
         veto_mode: str = "l2_proxy",  # "exact_cost" (arXiv:2612.11606) | "l2_proxy" | "none"
+        attach_k: int = 8,
+        charge_goal_dist: bool = True,
         device: str = "cuda",
     ) -> None:
         self.graph = graph
@@ -526,6 +528,9 @@ class _FastShortHopsAntPlanner:
         self.margin_m = int(margin_m)
         self.horizon = int(horizon)
         self.veto_mode = str(veto_mode)
+        self.attach_k = int(attach_k)
+        self.charge_goal_dist = bool(charge_goal_dist)
+        self._use_virtual_goal = bool(self.attach_k > 1 or self.charge_goal_dist)
         self.d1 = float(graph.d1)
         self.device = torch.device(device)
         self._z_goal: torch.Tensor | None = None
@@ -535,18 +540,39 @@ class _FastShortHopsAntPlanner:
 
     def reset_episode(self, z_goal: torch.Tensor) -> None:
         self._z_goal = z_goal.detach().float().reshape(1, -1).to(self.device)
-        g_idx, _ = self.graph.nearest_nodes(self._z_goal)
-        self._goal_node = int(g_idx[0])
-        self._dist, self._pred = self.graph.reverse_dijkstra_to_goal(self._goal_node, limit=120.0)
+        if self._use_virtual_goal:
+            self._dist, self._pred, self._goal_node = self.graph.reverse_dijkstra_to_goal_k(
+                self._z_goal,
+                attach_k=self.attach_k,
+                charge_goal_dist=self.charge_goal_dist,
+            )
+        else:
+            g_idx, _ = self.graph.nearest_nodes(self._z_goal)
+            self._goal_node = int(g_idx[0])
+            self._dist, self._pred = self.graph.reverse_dijkstra_to_goal(self._goal_node)
 
     def propose_subgoal(self, z_cur: torch.Tensor) -> tuple[torch.Tensor, int, int, bool]:
         assert self._z_goal is not None and self._dist is not None and self._pred is not None
         zc = z_cur.detach().float().reshape(1, -1).to(self.device)
-        u_idx, _ = self.graph.nearest_nodes(zc)
-        u = int(u_idx[0])
-        d_rem = float(self._dist[u])
+        if self._use_virtual_goal:
+            js_arr, _ = self.graph.topk_nodes(zc, k=self.attach_k)
+            js = js_arr[0]
+            d_js = self._dist[js]
+            best_i = int(np.argmin(d_js))
+            u = int(js[best_i])
+            d_rem = float(d_js[best_i])
+        else:
+            u_idx, _ = self.graph.nearest_nodes(zc)
+            u = int(u_idx[0])
+            d_rem = float(self._dist[u])
         if np.isfinite(d_rem) and d_rem > float(self.hop_h + self.margin_m):
-            path = self.graph.trace_path_from_predecessors(u, self._goal_node, self._pred, max_hops=self.hop_h + 2)
+            path = self.graph.trace_path_from_predecessors(
+                u,
+                self._goal_node,
+                self._pred,
+                max_hops=self.hop_h + 2,
+                stop_before_goal=self._use_virtual_goal,
+            )
             if len(path) > 1:
                 wp = path[min(self.hop_h, len(path) - 1)]
                 z_wp = torch.from_numpy(self.graph.z_nodes[wp : wp + 1]).to(self.device, dtype=torch.float32)
@@ -667,8 +693,15 @@ class AntMazeSubgoalSolver:
             src_str = sources[0]
         else:
             src_str = ",".join(sources)
+        wp_triggered = int(sum(1 for d in tel["zoom_depths"] if int(d) > 0))
+        wp_used = max(0, wp_triggered - veto_cnt)
         return {
             "solves": solves,
+            "total_plan_steps": solves,
+            "wp_triggered_steps": wp_triggered,
+            "wp_used_steps": wp_used,
+            "waypoint_trigger_rate": round(wp_triggered / max(solves, 1), 4),
+            "wp_used_rate": round(wp_used / max(solves, 1), 4),
             "mean_zoom_depth": round(float(np.mean(tel["zoom_depths"])), 3) if tel["zoom_depths"] else 0.0,
             "max_zoom_depth": int(max(tel["zoom_depths"])) if tel["zoom_depths"] else 0,
             "veto_opportunities": veto_opps,
@@ -1138,7 +1171,15 @@ def execute_antmaze_arm(
 
         if arm.startswith("ShortHops_PAT006"):
             veto_mode = str(arm_spec.get("veto_mode", "l2_proxy"))
-            print(f"[{run_id}] Building FastOfflineGraph on {len(z_graph)} nodes ({len(np.unique(ep_graph))} eps, veto={veto_mode})...", flush=True)
+            hop_h = int(arm_spec.get("hop_h", h_local))
+            margin_m = int(arm_spec.get("margin_m", 2))
+            attach_k = int(arm_spec.get("attach_k", 8))
+            charge_goal_dist = bool(arm_spec.get("charge_goal_dist", True))
+            print(
+                f"[{run_id}] Building FastOfflineGraph on {len(z_graph)} nodes "
+                f"({len(np.unique(ep_graph))} eps, veto={veto_mode}, hop={hop_h}, m={margin_m}, attach_k={attach_k})...",
+                flush=True,
+            )
             graph = FastOfflineGraph(z_graph, ep_graph, st_graph, k_nn=8, phi_jump=2.0, cutoff_mult=2.0, chunk_size=1024, device=device)
             extra_logs["graph"] = {
                 "n_nodes": graph.n_nodes,
@@ -1147,6 +1188,10 @@ def execute_antmaze_arm(
                 "d1": round(graph.d1, 4),
                 "sat_ratio": round(graph.sat_ratio, 4),
                 "veto_allowed": bool(graph.veto_allowed),
+                "hop_h": hop_h,
+                "margin_m": margin_m,
+                "attach_k": attach_k,
+                "charge_goal_dist": charge_goal_dist,
                 "veto_mode": veto_mode,
             }
             print(f"[{run_id}] Graph ready in {graph.build_s}s: {extra_logs['graph']}", flush=True)
@@ -1156,7 +1201,14 @@ def execute_antmaze_arm(
                 else model.get_level(1)
             )
             planner_factory: Callable[[int], Any] = lambda i: _FastShortHopsAntPlanner(
-                graph, hop_h=h_local, margin_m=2, horizon=h_local, veto_mode=veto_mode, device=device
+                graph,
+                hop_h=hop_h,
+                margin_m=margin_m,
+                horizon=h_local,
+                veto_mode=veto_mode,
+                attach_k=attach_k,
+                charge_goal_dist=charge_goal_dist,
+                device=device,
             )
         else:
             from zoom_jepa.fourroom_runner import QuasimetricLocalCostModel
@@ -1268,7 +1320,7 @@ def execute_antmaze_arm(
                         "qm_logs": qm_logs,
                         "flow_logs": mid_logs,
                         "qm_hidden": 512,
-                        "qm_groups": 32,
+                        "qm_groups": int(getattr(qm, "num_groups", 64)),
                         "qm_d_cap": 75.0,
                         "qm_rev_leak": 0.05,
                         "flow_hidden": 512,

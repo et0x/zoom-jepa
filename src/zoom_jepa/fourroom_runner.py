@@ -560,6 +560,8 @@ def execute_fourroom_arm(
             hop_h = int(arm_spec.get("hop_h", h_local))
             margin_m = int(arm_spec.get("margin_m", 2))
             veto_mode = str(arm_spec.get("veto_mode", "l2_proxy"))
+            attach_k = int(arm_spec.get("attach_k", 8))
+            charge_goal_dist = bool(arm_spec.get("charge_goal_dist", True))
             graph_max = int(arm_spec.get("graph_max_nodes", 400_000))
             if len(z_train) > graph_max:
                 max_st = int(st_train.max()) + 1
@@ -577,11 +579,22 @@ def execute_fourroom_arm(
                 "d1": round(graph.d1, 4),
                 "sat_ratio": round(graph.sat_ratio, 4),
                 "veto_allowed": bool(graph.veto_allowed),
+                "hop_h": hop_h,
+                "margin_m": margin_m,
+                "attach_k": attach_k,
+                "charge_goal_dist": charge_goal_dist,
                 "veto_mode": veto_mode,
             }
             cost_model: torch.nn.Module = l1
             planner_factory: Callable[[int], Any] = lambda i: _FastShortHopsAntPlanner(
-                graph, hop_h=hop_h, margin_m=margin_m, horizon=h_local, veto_mode=veto_mode, device=device
+                graph,
+                hop_h=hop_h,
+                margin_m=margin_m,
+                horizon=h_local,
+                veto_mode=veto_mode,
+                attach_k=attach_k,
+                charge_goal_dist=charge_goal_dist,
+                device=device,
             )
         else:
             from zoom_jepa.models import DeterministicMSEMidpoint

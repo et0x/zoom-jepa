@@ -1,0 +1,53 @@
+[
+  {
+    "run_id": "antmaze_shorthops_adapt_k8_noveto_s42",
+    "arm": "ShortHops_PAT006_AdaptNoVeto",
+    "space": "ant_lewm",
+    "veto_mode": "none",
+    "attach_k": 8,
+    "charge_goal_dist": true,
+    "hop_h": 5,
+    "margin_m": 2,
+    "graph_max_nodes": 500000,
+    "horizon_local": 4,
+    "gd_lr": 0.06,
+    "seed": 42,
+    "chunk_size": 25,
+    "gd_batch_size": 10,
+    "eval_budget": 350
+  },
+  {
+    "run_id": "antmaze_shorthops_adapt_k8_noveto_s43",
+    "arm": "ShortHops_PAT006_AdaptNoVeto",
+    "space": "ant_lewm",
+    "veto_mode": "none",
+    "attach_k": 8,
+    "charge_goal_dist": true,
+    "hop_h": 5,
+    "margin_m": 2,
+    "graph_max_nodes": 500000,
+    "horizon_local": 4,
+    "gd_lr": 0.06,
+    "seed": 43,
+    "chunk_size": 25,
+    "gd_batch_size": 10,
+    "eval_budget": 350
+  },
+  {
+    "run_id": "antmaze_shorthops_adapt_k8_noveto_s44",
+    "arm": "ShortHops_PAT006_AdaptNoVeto",
+    "space": "ant_lewm",
+    "veto_mode": "none",
+    "attach_k": 8,
+    "charge_goal_dist": true,
+    "hop_h": 5,
+    "margin_m": 2,
+    "graph_max_nodes": 500000,
+    "horizon_local": 4,
+    "gd_lr": 0.06,
+    "seed": 44,
+    "chunk_size": 25,
+    "gd_batch_size": 10,
+    "eval_budget": 350
+  }
+]

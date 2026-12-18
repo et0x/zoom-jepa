@@ -1,0 +1,26 @@
+[
+  {
+    "run_id": "tworoom_fresh_heldout_h75_s43",
+    "env_key": "tworoom",
+    "arm": "FreshHeldOut_Confirm",
+    "fresh_split_seed": 1337,
+    "fresh_arms": ["ZoomJEPA_v2_Saved"],
+    "zoom_seeds": [43],
+    "rev_leak": 0.05,
+    "receding_horizon": 5,
+    "seed": 42,
+    "goal_offsets": [75]
+  },
+  {
+    "run_id": "tworoom_fresh_heldout_h75_s44",
+    "env_key": "tworoom",
+    "arm": "FreshHeldOut_Confirm",
+    "fresh_split_seed": 1337,
+    "fresh_arms": ["ZoomJEPA_v2_Saved"],
+    "zoom_seeds": [44],
+    "rev_leak": 0.05,
+    "receding_horizon": 5,
+    "seed": 42,
+    "goal_offsets": [75]
+  }
+]

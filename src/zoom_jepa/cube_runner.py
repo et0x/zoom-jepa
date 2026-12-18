@@ -750,7 +750,13 @@ def execute_cube_arm(
             hop_h = int(arm_spec.get("hop_h", 2))
             margin_m = int(arm_spec.get("margin_m", 1))
             veto_mode = str(arm_spec.get("veto_mode", "l2_proxy"))
-            print(f"[{run_id}] Building directed PAT-006 FastOfflineGraph on {len(z_train)} nodes (100% of 9,800 eps)...", flush=True)
+            attach_k = int(arm_spec.get("attach_k", 8))
+            charge_goal_dist = bool(arm_spec.get("charge_goal_dist", True))
+            print(
+                f"[{run_id}] Building directed PAT-006 FastOfflineGraph on {len(z_train)} nodes "
+                f"(100% of 9,800 eps, hop={hop_h}, m={margin_m}, attach_k={attach_k}, veto={veto_mode})...",
+                flush=True,
+            )
             graph = FastOfflineGraph(
                 z_train, ep_train, st_train, k_nn=8, phi_jump=2.0, cutoff_mult=2.0, chunk_size=1024, device=device
             )
@@ -763,12 +769,21 @@ def execute_cube_arm(
                 "veto_allowed": bool(graph.veto_allowed),
                 "hop_h": hop_h,
                 "margin_m": margin_m,
+                "attach_k": attach_k,
+                "charge_goal_dist": charge_goal_dist,
                 "veto_mode": veto_mode,
             }
             print(f"[{run_id}] Graph ready in {graph.build_s}s: {extra_logs['graph']}", flush=True)
             cost_model: torch.nn.Module = l1
             planner_factory: Callable[[int], Any] = lambda i: _FastShortHopsAntPlanner(
-                graph, hop_h=hop_h, margin_m=margin_m, horizon=h_local, veto_mode=veto_mode, device=device
+                graph,
+                hop_h=hop_h,
+                margin_m=margin_m,
+                horizon=h_local,
+                veto_mode=veto_mode,
+                attach_k=attach_k,
+                charge_goal_dist=charge_goal_dist,
+                device=device,
             )
         else:
             from zoom_jepa.fourroom_runner import QuasimetricLocalCostModel

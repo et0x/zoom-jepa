@@ -39,6 +39,26 @@ from zoom_jepa.planners import (
 )
 
 
+def select_fresh_heldout_episodes(
+    all_episode_ids: np.ndarray,
+    exclude_train_eps: set[int],
+    exclude_orig_test_eps: set[int],
+    *,
+    num_eval: int = 100,
+    seed: int = 1337,
+) -> np.ndarray:
+    """Deterministically draw `num_eval` episode IDs strictly disjoint from BOTH train and original test episodes."""
+    excluded = set(exclude_train_eps) | set(exclude_orig_test_eps)
+    eligible = np.array(sorted(int(e) for e in np.unique(all_episode_ids) if int(e) not in excluded), dtype=np.int64)
+    if len(eligible) < num_eval:
+        raise ValueError(f"Only {len(eligible)} fresh eligible episodes available; need {num_eval}")
+    rng = np.random.default_rng(int(seed))
+    picked = np.sort(rng.choice(eligible, size=int(num_eval), replace=False)).astype(np.int64)
+    assert set(picked.tolist()).isdisjoint(exclude_train_eps), "LEAKAGE: fresh_test overlaps train_eps!"
+    assert set(picked.tolist()).isdisjoint(exclude_orig_test_eps), "LEAKAGE: fresh_test overlaps orig_test_eps!"
+    return picked
+
+
 def _sample_paired_eval_episodes(
     dataset: Any,
     test_eps: np.ndarray,
@@ -178,14 +198,24 @@ def _evaluate_arm_chunked(
         agg_plan_s += float(policy.telemetry["plan_wall_s"])
 
     sr = 100.0 * float(np.mean(all_successes))
+    total_plan_steps = int(len(agg_depths))
+    wp_triggered_steps = int(sum(1 for d in agg_depths if int(d) > 0))
+    wp_used_steps = max(0, wp_triggered_steps - agg_veto)
     return {
         "success_rate_pct": round(sr, 2),
         "n_success": int(sum(all_successes)),
         "n_episodes": int(len(all_successes)),
         "episode_successes": all_successes,
         "cem_solves_per_ep": round(agg_cem_solves / max(len(all_successes), 1), 2),
+        "total_plan_steps": total_plan_steps,
+        "wp_triggered_steps": wp_triggered_steps,
+        "wp_used_steps": wp_used_steps,
+        "waypoint_trigger_rate": round(wp_triggered_steps / max(total_plan_steps, 1), 4),
+        "wp_used_rate": round(wp_used_steps / max(total_plan_steps, 1), 4),
         "extra_zoom_rate": round(agg_extra_zoom / max(agg_cem_solves, 1), 4),
+        "direct_veto_count": int(agg_veto),
         "direct_veto_rate": round(agg_veto / max(agg_cem_solves, 1), 4),
+        "veto_rate_of_plans": round(agg_veto / max(total_plan_steps, 1), 4),
         "mean_zoom_depth": round(float(np.mean(agg_depths)), 3) if agg_depths else 0.0,
         "mean_horizon_eff": round(float(np.mean(agg_h_eff)), 3) if agg_h_eff else 5.0,
         "plan_wall_s_per_ep": round(agg_plan_s / max(len(all_successes), 1), 3),
@@ -304,8 +334,18 @@ def execute_zoom_jepa_benchmark(
 
     # Build exact PAT-006 Short Hops replay graph strictly on `train_eps` (shared across parallel env planners!)
     t_g = time.perf_counter()
+    sh_attach_k = int(job_spec.get("attach_k", 8))
+    sh_charge_gd = bool(job_spec.get("charge_goal_dist", True))
     pat006_proto = ShortHopsPAT006Planner(
-        z_train.numpy(), ep_train, st_train, hop_h=5, margin_m=2, horizon=5, device=device
+        z_train.numpy(),
+        ep_train,
+        st_train,
+        hop_h=5,
+        margin_m=2,
+        horizon=5,
+        attach_k=sh_attach_k,
+        charge_goal_dist=sh_charge_gd,
+        device=device,
     )
     graph_build_s = round(time.perf_counter() - t_g, 2)
     train_wall_s = round(time.perf_counter() - t_tr, 2)
@@ -316,21 +356,7 @@ def execute_zoom_jepa_benchmark(
     )
 
     def _clone_pat006(proto: ShortHopsPAT006Planner) -> ShortHopsPAT006Planner:
-        # Share read-only graph & GPU node tensor across parallel env planners (zero redundant k-NN cost!)
-        obj = object.__new__(ShortHopsPAT006Planner)
-        obj.hop_h = proto.hop_h
-        obj.margin_m = proto.margin_m
-        obj.horizon = proto.horizon
-        obj.device = proto.device
-        obj.graph = proto.graph
-        obj.d1 = proto.d1
-        obj.sat_ratio = proto.sat_ratio
-        obj.veto_allowed = proto.veto_allowed
-        obj._z_goal = None
-        obj._goal_node = 0
-        obj._dist_to_goal = None
-        obj._pred_to_goal = None
-        return obj
+        return proto.clone()
 
     arm_factories_100: dict[str, Callable[[int], Any]] = {
         "Flat_LeWM_CEM": lambda i: FlatDirectPlanner(horizon=5),
@@ -416,7 +442,15 @@ def execute_zoom_jepa_benchmark(
             z_sub, ep_sub, st_sub, mode="flow", steps=mid_steps, seed=seed + 25, device=device
         )
         pat006_25 = ShortHopsPAT006Planner(
-            z_sub.numpy(), ep_sub, st_sub, hop_h=5, margin_m=2, horizon=5, device=device
+            z_sub.numpy(),
+            ep_sub,
+            st_sub,
+            hop_h=5,
+            margin_m=2,
+            horizon=5,
+            attach_k=sh_attach_k,
+            charge_goal_dist=sh_charge_gd,
+            device=device,
         )
         results_low_cov["meta"] = {
             "n_train_eps_25": int(len(sub_eps)),
@@ -693,20 +727,7 @@ def execute_zoom_jepa_v2_audit(
             }
 
         def _clone_sh(proto: ShortHopsPAT006Planner, veto_override: bool | None = None) -> ShortHopsPAT006Planner:
-            obj = object.__new__(ShortHopsPAT006Planner)
-            obj.hop_h = proto.hop_h
-            obj.margin_m = proto.margin_m
-            obj.horizon = proto.horizon
-            obj.device = proto.device
-            obj.graph = proto.graph
-            obj.d1 = proto.d1
-            obj.sat_ratio = proto.sat_ratio
-            obj.veto_allowed = proto.veto_allowed if veto_override is None else bool(veto_override)
-            obj._z_goal = None
-            obj._goal_node = 0
-            obj._dist_to_goal = None
-            obj._pred_to_goal = None
-            return obj
+            return proto.clone(veto_override=veto_override)
 
         arms = {
             "ShortHops_NoVeto": ([25, 50, 75], lambda i: _clone_sh(sh_std, veto_override=False)),
@@ -838,26 +859,185 @@ def execute_zoom_jepa_hardening(
         "receding_horizon": receding_h,
     }
 
+    if arm == "FreshHeldOut_Confirm":
+        # Track W7: Brand-new unseen held-out episodes strictly disjoint from BOTH train_eps AND orig test_eps!
+        from zoom_jepa.models import ConditionalMidpointFlow, QuasimetricStepDistance
+
+        fresh_seed = int(job_spec.get("fresh_split_seed", 1337))
+        col_name = "episode_idx" if "episode_idx" in dataset.column_names else "ep_idx"
+        ep_col = np.asarray(dataset.get_col_data(col_name), dtype=np.int64)
+        st_col = np.asarray(dataset.get_col_data("step_idx"), dtype=np.int64)
+        max_go = max(horizons)
+        # Filter to episodes long enough for max_go (`ep_len > max_go`, matching min_test_len >= 85)
+        uniq_eps, inv = np.unique(ep_col, return_inverse=True)
+        max_step_per_ep = np.zeros(len(uniq_eps), dtype=np.int64)
+        np.maximum.at(max_step_per_ep, inv, st_col)
+        long_eps = uniq_eps[(max_step_per_ep + 1) >= max(85, max_go + 1)]
+
+        train_set = set(train_eps.tolist())
+        orig_test_set = set(test_eps.tolist()) | set(int(e) for e in v1_sum["eval_episodes"])
+        fresh_pool = select_fresh_heldout_episodes(
+            long_eps,
+            exclude_train_eps=train_set,
+            exclude_orig_test_eps=orig_test_set,
+            num_eval=max(num_eval + 20, num_eval),
+            seed=fresh_seed,
+        )
+        fresh_episodes, fresh_starts = _sample_paired_eval_episodes(
+            dataset,
+            fresh_pool,
+            max_goal_offset=max_go,
+            num_eval=num_eval,
+            seed=fresh_seed + 1,
+        )
+        assert len(fresh_episodes) == num_eval and len(set(fresh_episodes)) == num_eval
+        assert set(fresh_episodes).isdisjoint(train_set), "LEAKAGE: fresh_test_eps overlaps train_eps!"
+        assert set(fresh_episodes).isdisjoint(orig_test_set), "LEAKAGE: fresh_test_eps overlaps orig_test_eps!"
+
+        arms_to_run = list(job_spec.get("fresh_arms", ["Flat_LeWM_CEM", "ShortHops_k8_Official", "ZoomJEPA_v2_Saved"]))
+        zoom_seeds = [int(s) for s in job_spec.get("zoom_seeds", [42])]
+        attach_k = int(job_spec.get("attach_k", 8))
+        charge_goal_dist = bool(job_spec.get("charge_goal_dist", True))
+        vmode = str(job_spec.get("veto_mode", "exact_cost"))
+
+        arm_factories: dict[str, Callable[[int], Any]] = {}
+        if "Flat_LeWM_CEM" in arms_to_run:
+            arm_factories["Flat_LeWM_CEM"] = lambda i: FlatDirectPlanner(horizon=5)
+        if "ShortHops_k8_Official" in arms_to_run:
+            proto = ShortHopsPAT006Planner(
+                z_train.numpy(),
+                ep_train,
+                st_train,
+                k_nn=8,
+                cutoff_mult=2.0,
+                phi_jump=2.0,
+                hop_h=5,
+                margin_m=2,
+                horizon=5,
+                veto_mode=vmode,
+                attach_k=attach_k,
+                charge_goal_dist=charge_goal_dist,
+                device=device,
+            )
+            extra["shorthops_veto_allowed"] = bool(proto.veto_allowed)
+            extra["shorthops_attach_k"] = attach_k
+            extra["shorthops_charge_goal_dist"] = charge_goal_dist
+            arm_factories["ShortHops_k8_Official"] = lambda i, p=proto: p.clone()
+        if "ZoomJEPA_v2_Saved" in arms_to_run:
+            zoom_meta: dict[str, Any] = {}
+            D = int(z_train.shape[-1])
+            for zs in zoom_seeds:
+                ckpt_p = (
+                    Path(out_root)
+                    / f"harden_{env_key}_zoom_v2_unified_s{zs}"
+                    / f"zoom_v2_unified_{env_key}_rl{int(round(rev_leak * 100))}_s{zs}.pt"
+                )
+                assert ckpt_p.exists(), f"Missing saved unified checkpoint: {ckpt_p}"
+                ck = torch.load(ckpt_p, map_location="cpu", weights_only=False)
+                qm_z = QuasimetricStepDistance(latent_dim=D, rev_leak=rev_leak).to(device).eval()
+                qm_z.load_state_dict(ck["qm_state"])
+                qm_z.requires_grad_(False)
+                flow_z = ConditionalMidpointFlow(latent_dim=D).to(device).eval()
+                flow_z.load_state_dict(ck["flow_state"])
+                flow_z.requires_grad_(False)
+                qm_d_rand_z = float(ck["qm_logs"]["qm/d_rand_mean"])
+                h_max_cal = float(min(5.5, 0.55 * qm_d_rand_z))
+                zoom_meta[f"s{zs}"] = {
+                    "ckpt_path": str(ckpt_p),
+                    "qm_d_rand_train": round(qm_d_rand_z, 4),
+                    "h_max_self_cal": round(h_max_cal, 4),
+                }
+                arm_key = f"ZoomJEPA_v2_Unified_s{zs}"
+                arm_factories[arm_key] = (
+                    lambda i, q=qm_z, f=flow_z, qdr=qm_d_rand_z, zs_i=zs, ak=arm_key: ZoomJEPAPlanner(
+                        q,
+                        f,
+                        d1_ref=d1_ref,
+                        d_rand_ref=d_rand_ref,
+                        qm_d_rand=qdr,
+                        h_max=5.5,
+                        h_min=2.2,
+                        pop_thresh=1.6,
+                        horizon_max=5,
+                        horizon_min=2,
+                        use_persistent_stack=True,
+                        use_adaptive_horizon=True,
+                        use_difficulty_zoom=True,
+                        seed=zs_i + i,
+                        name=ak,
+                    )
+                )
+            extra["zoom_saved_checkpoints"] = zoom_meta
+
+        fresh_results: dict[str, dict[str, Any]] = {}
+        for arm_name, fac in arm_factories.items():
+            fresh_results[arm_name] = {}
+            for go in horizons:
+                res = _evaluate_arm_chunked(
+                    env_key=env_key,
+                    dataset=dataset,
+                    process=process,
+                    transform=transform,
+                    lewm_model=lewm_model,
+                    planner_factory=fac,
+                    eval_episodes=fresh_episodes,
+                    eval_starts=fresh_starts,
+                    goal_offset=go,
+                    eval_budget=2 * go,
+                    chunk_envs=chunk_envs,
+                    cem_batch_size=cem_batch_size,
+                    receding_horizon=receding_h,
+                    seed=seed + go,
+                    device=device,
+                )
+                fresh_results[arm_name][f"h{go}"] = res
+                print(
+                    f"[fresh:{run_id}] {arm_name} h={go}: SR={res['success_rate_pct']:.1f}% ({res['n_success']}/{res['n_episodes']}) "
+                    f"wp_trig={res['waypoint_trigger_rate']*100:.1f}% wp_used={res['wp_used_rate']*100:.1f}% "
+                    f"veto={res['direct_veto_rate']*100:.1f}% wall={res['total_wall_s']}s",
+                    flush=True,
+                )
+
+        summary = {
+            "run_id": run_id,
+            "env_key": env_key,
+            "arm": arm,
+            "seed": seed,
+            "fresh_split_seed": fresh_seed,
+            "disjoint_from_train_verified": True,
+            "disjoint_from_orig_test_verified": True,
+            "n_train_eps": int(len(train_set)),
+            "n_orig_test_eps": int(len(orig_test_set)),
+            "n_fresh_eval_eps": int(len(fresh_episodes)),
+            "fresh_eval_episodes": fresh_episodes,
+            "fresh_eval_starts": fresh_starts,
+            **extra,
+            "results": fresh_results,
+            "wall_s": round(time.perf_counter() - t0, 2),
+        }
+        (out_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        return summary
+
     if arm == "Flat_LeWM_CEM":
         factory: Callable[[int], Any] = lambda i: FlatDirectPlanner(horizon=5)
     elif arm == "ShortHops_ExactVeto":
         vmode = str(job_spec.get("veto_mode", "exact_cost"))
+        attach_k = int(job_spec.get("attach_k", 8))
+        charge_goal_dist = bool(job_spec.get("charge_goal_dist", True))
+        hop_h = int(job_spec.get("hop_h", 5))
+        margin_m = int(job_spec.get("margin_m", 2))
         proto = ShortHopsPAT006Planner(
             z_train.numpy(), ep_train, st_train, k_nn=8, cutoff_mult=2.0, phi_jump=2.0,
-            hop_h=5, margin_m=2, horizon=5, veto_mode=vmode, device=device,
+            hop_h=hop_h, margin_m=margin_m, horizon=5, veto_mode=vmode,
+            attach_k=attach_k, charge_goal_dist=charge_goal_dist, device=device,
         )
         extra["veto_mode"] = vmode
         extra["veto_allowed"] = bool(proto.veto_allowed)
-
-        def _clone(p: ShortHopsPAT006Planner) -> ShortHopsPAT006Planner:
-            obj = object.__new__(ShortHopsPAT006Planner)
-            obj.hop_h, obj.margin_m, obj.horizon = p.hop_h, p.margin_m, p.horizon
-            obj.veto_mode, obj.device, obj.graph = p.veto_mode, p.device, p.graph
-            obj.d1, obj.sat_ratio, obj.veto_allowed = p.d1, p.sat_ratio, p.veto_allowed
-            obj._z_goal, obj._goal_node, obj._dist_to_goal, obj._pred_to_goal = None, 0, None, None
-            return obj
-
-        factory = lambda i: _clone(proto)
+        extra["attach_k"] = attach_k
+        extra["charge_goal_dist"] = charge_goal_dist
+        extra["hop_h"] = hop_h
+        extra["margin_m"] = margin_m
+        factory = lambda i: proto.clone()
     else:
         # Unified Zoom-JEPA v2 (`rev_leak = 0.05`, single self-calibrated rule!)
         from zoom_jepa.models import ConditionalMidpointFlow, QuasimetricStepDistance

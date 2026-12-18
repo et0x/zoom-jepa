@@ -101,6 +101,20 @@ def verify_and_render_previews(
             old.unlink()
 
     doc = fitz.open(str(pdf_path))
+    doc.set_metadata(
+        {
+            "title": "Think Coarse, Act Fine: Graph-Free Recursive Quasimetric Flow Planning in Frozen JEPA World Models",
+            "author": "Michael Jon Scott",
+            "subject": "Graph-Free Recursive Quasimetric Flow Planning in Frozen JEPA World Models (Zoom-JEPA)",
+            "keywords": "JEPA, world models, quasimetric, conditional flow matching, hierarchical planning, model predictive control",
+        }
+    )
+    tmp_pdf = pdf_path.with_suffix(".meta.tmp.pdf")
+    doc.save(str(tmp_pdf), garbage=3, deflate=True)
+    doc.close()
+    tmp_pdf.replace(pdf_path)
+
+    doc = fitz.open(str(pdf_path))
     n_pages = len(doc)
     print(f"[build_pdf] Verified PDF page count: {n_pages}")
     zoom = dpi / 72.0

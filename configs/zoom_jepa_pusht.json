@@ -6,9 +6,15 @@
     "num_eval": 100,
     "chunk_envs": 50,
     "cem_batch_size": 25,
-    "goal_offsets": [25, 50, 75],
+    "goal_offsets": [
+      25,
+      50,
+      75
+    ],
     "qm_steps": 6000,
     "mid_steps": 8000,
-    "run_low_cov_25": true
+    "run_low_cov_25": true,
+    "attach_k": 1,
+    "charge_goal_dist": false
   }
 ]

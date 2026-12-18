@@ -84,12 +84,16 @@ class ShortHopsPAT006Planner:
         margin_m: int = 2,
         horizon: int = 5,
         veto_mode: str = "exact_cost",
+        attach_k: int = 8,
+        charge_goal_dist: bool = True,
         device: torch.device | str = "cuda",
     ) -> None:
         self.hop_h = int(hop_h)
         self.margin_m = int(margin_m)
         self.horizon = int(horizon)
         self.veto_mode = str(veto_mode)  # "exact_cost" (arXiv:2612.11606) | "l2_proxy" | "none"
+        self.attach_k = int(attach_k)
+        self.charge_goal_dist = bool(charge_goal_dist)
         self.device = torch.device(device)
         self.graph = LatentShortHopGraph(
             z_train_nodes,
@@ -108,17 +112,85 @@ class ShortHopsPAT006Planner:
         self._dist_to_goal: np.ndarray | None = None
         self._pred_to_goal: np.ndarray | None = None
 
+    def clone(self, *, veto_override: bool | None = None) -> "ShortHopsPAT006Planner":
+        """Share read-only graph & GPU node tensor across parallel env instances cleanly."""
+        obj = object.__new__(ShortHopsPAT006Planner)
+        obj.hop_h = self.hop_h
+        obj.margin_m = self.margin_m
+        obj.horizon = self.horizon
+        obj.veto_mode = self.veto_mode
+        obj.attach_k = self.attach_k
+        obj.charge_goal_dist = self.charge_goal_dist
+        obj.device = self.device
+        obj.graph = self.graph
+        obj.d1 = self.d1
+        obj.sat_ratio = self.sat_ratio
+        obj.veto_allowed = self.veto_allowed if veto_override is None else bool(veto_override)
+        obj._z_goal = None
+        obj._goal_node = 0
+        obj._dist_to_goal = None
+        obj._pred_to_goal = None
+        return obj
+
     def reset_episode(self, z_goal: torch.Tensor) -> None:
         self._z_goal = z_goal.detach().float().reshape(1, -1).to(self.device)
-        g_idx, _ = self.graph.nearest_nodes(self._z_goal.cpu().numpy())
-        self._goal_node = int(g_idx[0])
-        self._dist_to_goal, self._pred_to_goal = self.graph.reverse_dijkstra_to_goal(
-            self._goal_node, topological=True
-        )
+        if self.attach_k > 1 or self.charge_goal_dist:
+            # Exact Tal Oved solver.py uses multi-source k-attach Dijkstra directly in propose_subgoal
+            self._goal_node = -1
+            self._dist_to_goal = None
+            self._pred_to_goal = None
+        else:
+            g_idx, _ = self.graph.nearest_nodes(self._z_goal.cpu().numpy())
+            self._goal_node = int(g_idx[0])
+            self._dist_to_goal, self._pred_to_goal = self.graph.reverse_dijkstra_to_goal(
+                self._goal_node, topological=True
+            )
 
     def propose_subgoal(self, z_cur: torch.Tensor) -> SubgoalProposal:
-        assert self._z_goal is not None and self._dist_to_goal is not None and self._pred_to_goal is not None
+        assert self._z_goal is not None
         zc = z_cur.detach().float().reshape(1, -1)
+        if self.attach_k > 1 or self.charge_goal_dist:
+            path, d_rem = self.graph.shortest_path_k_attach(
+                zc,
+                self._z_goal,
+                attach_k=self.attach_k,
+                charge_goal_dist=self.charge_goal_dist,
+                topological=True,
+            )
+            if path is not None and np.isfinite(d_rem) and d_rem > float(self.hop_h + self.margin_m) and len(path) > 1:
+                wp_node = path[min(self.hop_h, len(path) - 1)]
+                z_wp = torch.from_numpy(self.graph.z_nodes[wp_node : wp_node + 1]).to(self.device, dtype=torch.float32)
+                vmode = getattr(self, "veto_mode", "exact_cost")
+                if self.veto_allowed and vmode == "l2_proxy":
+                    d_direct = float((zc.to(self.device) - self._z_goal).norm().item())
+                    d_wp = float((zc.to(self.device) - z_wp).norm().item())
+                    if d_direct <= d_wp:
+                        return SubgoalProposal(
+                            target_emb=self._z_goal,
+                            horizon_eff=self.horizon,
+                            est_steps_to_goal=d_rem,
+                            est_steps_to_target=d_rem,
+                            zoom_depth=0,
+                            used_direct_veto=True,
+                        )
+                return SubgoalProposal(
+                    target_emb=z_wp,
+                    horizon_eff=self.horizon,
+                    est_steps_to_goal=d_rem,
+                    est_steps_to_target=float(min(self.hop_h, len(path) - 1)),
+                    zoom_depth=1,
+                    direct_veto_goal=(self._z_goal if (self.veto_allowed and vmode == "exact_cost") else None),
+                    direct_veto_thresh=(self.d1 ** 2 if (self.veto_allowed and vmode == "exact_cost") else None),
+                )
+            return SubgoalProposal(
+                target_emb=self._z_goal,
+                horizon_eff=self.horizon,
+                est_steps_to_goal=d_rem if np.isfinite(d_rem) else float(self.horizon),
+                est_steps_to_target=d_rem if np.isfinite(d_rem) else float(self.horizon),
+                zoom_depth=0,
+            )
+
+        assert self._dist_to_goal is not None and self._pred_to_goal is not None
         u_idx, _ = self.graph.nearest_nodes(zc.cpu().numpy())
         u = int(u_idx[0])
         d_rem = float(self._dist_to_goal[u])

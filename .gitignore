@@ -40,9 +40,10 @@ datasets/
 checkpoints/
 weights/
 
-# LaTeX build artifacts
+# LaTeX build artifacts (keep verified precompiled arXiv AutoTeX paper/main.bbl)
 *.aux
 *.bbl
+!paper/main.bbl
 *.blg
 *.fdb_latexmk
 *.fls

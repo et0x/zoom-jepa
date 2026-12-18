@@ -124,15 +124,24 @@ class FastOfflineGraph:
 
     @torch.no_grad()
     def nearest_nodes(self, z_queries: np.ndarray | torch.Tensor) -> tuple[np.ndarray, np.ndarray]:
+        idxs, dists = self.topk_nodes(z_queries, k=1)
+        return idxs[:, 0], dists[:, 0]
+
+    @torch.no_grad()
+    def topk_nodes(self, z_queries: np.ndarray | torch.Tensor, k: int = 8) -> tuple[np.ndarray, np.ndarray]:
+        """Return top-`k` nearest graph node indices and Euclidean distances `[Q, k_eff]`."""
         if torch.is_tensor(z_queries):
             zq = z_queries.detach().to(self.device, dtype=torch.float32)
         else:
             zq = torch.from_numpy(np.asarray(z_queries, dtype=np.float32)).to(self.device)
+        if zq.ndim == 1:
+            zq = zq.unsqueeze(0)
+        k_eff = max(1, min(int(k), self.n_nodes))
         q_norm_sq = (zq * zq).sum(dim=-1)
         zq_mm = zq.to(self._z_mm.dtype)
         dots = (zq_mm @ self._z_mm.T).float()
         d2 = (q_norm_sq[:, None] + self._norm_sq[None, :] - 2.0 * dots).clamp_min_(0.0)
-        vals2, idxs = d2.min(dim=-1)
+        vals2, idxs = torch.topk(d2, k=k_eff, dim=-1, largest=False)
         return idxs.cpu().numpy(), vals2.sqrt_().cpu().numpy()
 
     def reverse_dijkstra_to_goal(self, goal_node: int, *, limit: float = np.inf) -> tuple[np.ndarray, np.ndarray]:
@@ -145,12 +154,49 @@ class FastOfflineGraph:
         )
         return dist_to_goal, predecessors
 
+    def reverse_dijkstra_to_goal_k(
+        self,
+        z_goal: np.ndarray | torch.Tensor,
+        *,
+        attach_k: int = 8,
+        charge_goal_dist: bool = True,
+        limit: float = np.inf,
+    ) -> tuple[np.ndarray, np.ndarray, int]:
+        """Exact `TalOved1/Short_Hops_WM` multi-attachment reverse Dijkstra via virtual super-sink.
+
+        Equivalent to `min_{a in js, b in jg} (dist_G(a -> b) + dg[b] / d1)` in one O(E) Dijkstra per episode!
+        """
+        jg_arr, dg_arr = self.topk_nodes(z_goal, k=attach_k)
+        jg = np.asarray(jg_arr[0], dtype=np.int64)
+        dg = np.asarray(dg_arr[0], dtype=np.float64)
+        g_t = self.graph_topo_T
+        n = self.n_nodes
+        v_goal = n
+
+        order = np.argsort(jg)
+        jg_s = jg[order]
+        w_row = (np.maximum(dg[order] / self.d1, 1e-12) if charge_goal_dist else np.full(len(jg_s), 1e-12, dtype=np.float64))
+        data = np.concatenate([g_t.data.astype(np.float64, copy=False), w_row])
+        indices = np.concatenate([g_t.indices, jg_s.astype(g_t.indices.dtype, copy=False)])
+        indptr = np.concatenate([g_t.indptr, np.array([g_t.indptr[-1] + len(jg_s)], dtype=g_t.indptr.dtype)])
+        g_aug = csr_matrix((data, indices, indptr), shape=(n + 1, n + 1))
+
+        dist_to_goal, predecessors = dijkstra(
+            csgraph=g_aug,
+            directed=True,
+            indices=v_goal,
+            return_predecessors=True,
+            limit=float(limit),
+        )
+        return dist_to_goal[:n], predecessors[:n], v_goal
+
     @staticmethod
     def trace_path_from_predecessors(
         start_node: int,
         goal_node: int,
         predecessors: np.ndarray,
         max_hops: int = 256,
+        stop_before_goal: bool = False,
     ) -> list[int]:
         path = [int(start_node)]
         cur = int(start_node)
@@ -159,6 +205,8 @@ class FastOfflineGraph:
                 break
             nxt = int(predecessors[cur])
             if nxt < 0 or nxt == cur:
+                break
+            if stop_before_goal and nxt == int(goal_node):
                 break
             path.append(nxt)
             cur = nxt

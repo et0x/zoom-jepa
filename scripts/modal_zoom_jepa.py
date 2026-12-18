@@ -482,6 +482,7 @@ def _cli() -> None:
     p_hd = sub.add_parser("harden")
     p_hd.add_argument("--jobs-file", required=True)
     p_hd.add_argument("--out-dir", default="results/zoom_jepa")
+    p_hd.add_argument("--manifest-name", default="hardening_manifest.json")
 
     p_gif = sub.add_parser("render-gifs")
     p_gif.add_argument("--out-dir", default="results/zoom_jepa/gifs")
@@ -565,7 +566,7 @@ def _cli() -> None:
                 (r_dir / "summary.json").write_text(json.dumps(r, indent=2), encoding="utf-8")
                 print(f"[OK] {rid} wall={r.get('wall_s')}s", flush=True)
         man = {"wall_s": round(time.perf_counter() - t0, 2), "jobs": len(jobs), "summaries": results}
-        (out_dir / "hardening_manifest.json").write_text(json.dumps(man, indent=2), encoding="utf-8")
+        (out_dir / args.manifest_name).write_text(json.dumps(man, indent=2), encoding="utf-8")
         print(f"HARDEN_DONE ok={len(results)}/{len(jobs)} wall={man['wall_s']}s")
     elif args.cmd == "render-gifs":
         out_dir = Path(args.out_dir)

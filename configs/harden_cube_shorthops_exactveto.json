@@ -13,7 +13,9 @@
     "chunk_size": 10,
     "gd_batch_size": 1,
     "eval_budget": 30,
-    "goal_offset_steps": 20
+    "goal_offset_steps": 20,
+    "attach_k": 1,
+    "charge_goal_dist": false
   },
   {
     "run_id": "cube_shorthops_exactveto_s43",
@@ -29,7 +31,9 @@
     "chunk_size": 10,
     "gd_batch_size": 1,
     "eval_budget": 30,
-    "goal_offset_steps": 20
+    "goal_offset_steps": 20,
+    "attach_k": 1,
+    "charge_goal_dist": false
   },
   {
     "run_id": "cube_shorthops_exactveto_s44",
@@ -45,6 +49,8 @@
     "chunk_size": 10,
     "gd_batch_size": 1,
     "eval_budget": 30,
-    "goal_offset_steps": 20
+    "goal_offset_steps": 20,
+    "attach_k": 1,
+    "charge_goal_dist": false
   }
 ]

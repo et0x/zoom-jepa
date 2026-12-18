@@ -1,7 +1,8 @@
 """Training-free topological replay graph (`Short Hops, Long Plans`, Oved & Wolf 2026).
 
-Standalone implementation used by `ShortHopsPAT006Planner` for apples-to-apples
-baseline evaluation on Push-T and TwoRoom.
+Standalone implementation matching `TalOved1/Short_Hops_WM` (`short_hops/solver.py`)
+with verbatim `k=8` start/goal attachment, normalized `dg / d1` goal charging,
+and multi-source directed Dijkstra.
 """
 
 from __future__ import annotations
@@ -107,16 +108,68 @@ class LatentShortHopGraph:
 
     @torch.no_grad()
     def nearest_nodes(self, z_queries: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        zq = torch.from_numpy(np.asarray(z_queries, dtype=np.float32)).to(self.device)
+        idxs, dists = self.topk_nodes(z_queries, k=1)
+        return idxs[:, 0], dists[:, 0]
+
+    @torch.no_grad()
+    def topk_nodes(self, z_queries: np.ndarray | torch.Tensor, k: int = 8) -> tuple[np.ndarray, np.ndarray]:
+        """Return top-`k` nearest graph node indices and L2 distances `[Q, k_eff]`."""
+        if torch.is_tensor(z_queries):
+            zq = z_queries.detach().to(device=self.device, dtype=torch.float32)
+        else:
+            zq = torch.from_numpy(np.asarray(z_queries, dtype=np.float32)).to(self.device)
+        if zq.ndim == 1:
+            zq = zq.unsqueeze(0)
+        k_eff = max(1, min(int(k), self.n_nodes))
         idxs_out, dists_out = [], []
         chunk = 512
         for s in range(0, zq.shape[0], chunk):
             e = min(zq.shape[0], s + chunk)
             d = torch.cdist(zq[s:e], self._z_t, p=2.0)
-            vals, idx = d.min(dim=-1)
+            vals, idx = torch.topk(d, k=k_eff, dim=-1, largest=False)
             dists_out.append(vals.cpu().numpy())
             idxs_out.append(idx.cpu().numpy())
         return np.concatenate(idxs_out, axis=0), np.concatenate(dists_out, axis=0)
+
+    def shortest_path_k_attach(
+        self,
+        z_cur: np.ndarray | torch.Tensor,
+        z_goal: np.ndarray | torch.Tensor,
+        *,
+        attach_k: int = 8,
+        charge_goal_dist: bool = True,
+        topological: bool = True,
+    ) -> tuple[list[int] | None, float]:
+        """Exact `TalOved1/Short_Hops_WM` (`short_hops/solver.py` lines 98-109) shortest path.
+
+        Attaches start to its top-`attach_k` nodes (`js`) and goal to its top-`attach_k` nodes (`jg`),
+        runs multi-source directed Dijkstra from `js` (`min_only=True`), charges normalized latent goal
+        attachment cost `dg / d1` when `charge_goal_dist=True`, and returns `(path, total_cost)`.
+        """
+        js_arr, _ = self.topk_nodes(z_cur, k=attach_k)
+        jg_arr, dg_arr = self.topk_nodes(z_goal, k=attach_k)
+        js = np.asarray(js_arr[0], dtype=np.int64)
+        jg = np.asarray(jg_arr[0], dtype=np.int64)
+        dg = np.asarray(dg_arr[0], dtype=np.float64)
+
+        g = self.graph_topo if topological else self.graph_dist
+        dist, pred, _ = dijkstra(
+            csgraph=g,
+            directed=True,
+            indices=js,
+            return_predecessors=True,
+            min_only=True,
+        )
+        tot = dist[jg] + (dg / self.d1 if charge_goal_dist else 0.0)
+        b = int(np.argmin(tot))
+        if not np.isfinite(tot[b]):
+            return None, float("inf")
+        node = int(jg[b])
+        path: list[int] = []
+        while node >= 0:
+            path.append(node)
+            node = int(pred[node])
+        return path[::-1], float(tot[b])
 
     def reverse_dijkstra_to_goal(self, goal_node: int, *, topological: bool = True) -> tuple[np.ndarray, np.ndarray]:
         """Compute shortest-path distance AND next-node successor from EVERY graph node TO `goal_node`!"""
@@ -127,9 +180,52 @@ class LatentShortHopGraph:
         )
         return dist_to_goal, predecessors
 
+    def reverse_dijkstra_to_goal_k(
+        self,
+        z_goal: np.ndarray | torch.Tensor,
+        *,
+        attach_k: int = 8,
+        charge_goal_dist: bool = True,
+        topological: bool = True,
+        limit: float = np.inf,
+    ) -> tuple[np.ndarray, np.ndarray, int]:
+        """Virtual-sink reverse Dijkstra over `k` goal attachments with exact `dg / d1` charging.
+
+        Mathematically equivalent to `shortest_path_k_attach` for every query node `u`:
+          `dist_to_goal[u] == min_{b in jg} (dist_G(u -> b) + dg[b] / d1)`.
+        """
+        jg_arr, dg_arr = self.topk_nodes(z_goal, k=attach_k)
+        jg = np.asarray(jg_arr[0], dtype=np.int64)
+        dg = np.asarray(dg_arr[0], dtype=np.float64)
+        g_t = (self.graph_topo if topological else self.graph_dist).T.tocsr()
+        n = self.n_nodes
+        v_goal = n
+
+        order = np.argsort(jg)
+        jg_s = jg[order]
+        w_row = (np.maximum(dg[order] / self.d1, 1e-12) if charge_goal_dist else np.full(len(jg_s), 1e-12, dtype=np.float64))
+        data = np.concatenate([g_t.data.astype(np.float64, copy=False), w_row])
+        indices = np.concatenate([g_t.indices, jg_s.astype(g_t.indices.dtype, copy=False)])
+        indptr = np.concatenate([g_t.indptr, np.array([g_t.indptr[-1] + len(jg_s)], dtype=g_t.indptr.dtype)])
+        g_aug = csr_matrix((data, indices, indptr), shape=(n + 1, n + 1))
+
+        dist, pred = dijkstra(
+            csgraph=g_aug,
+            directed=True,
+            indices=v_goal,
+            return_predecessors=True,
+            limit=float(limit),
+        )
+        return dist[:n], pred[:n], v_goal
+
     @staticmethod
     def trace_path_from_predecessors(
-        start_node: int, goal_node: int, predecessors: np.ndarray, *, max_hops: int = 80
+        start_node: int,
+        goal_node: int,
+        predecessors: np.ndarray,
+        *,
+        max_hops: int = 80,
+        stop_before_goal: bool = False,
     ) -> list[int]:
         """Follow reverse-Dijkstra successor pointers from start_node -> goal_node."""
         path = [int(start_node)]
@@ -140,7 +236,8 @@ class LatentShortHopGraph:
             nxt = int(predecessors[cur])
             if nxt < 0 or nxt == cur:
                 break
+            if stop_before_goal and nxt == int(goal_node):
+                break
             path.append(nxt)
             cur = nxt
         return path
-

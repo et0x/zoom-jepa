@@ -13,8 +13,9 @@
    `P_psi(z_mid | z_a, z_b, d_hat)` that samples `K` crisp on-manifold multimodal
    midpoints in parallel (~15 ms eager PyTorch) and ranks them by shortest balanced quasimetric path.
 
-3. `DeterministicMSEMidpoint`: Parameter-matched deterministic MSE midpoint head
-   (Ablation A — isolates causal value of multimodal Flow Matching on bimodal detours).
+3. `DeterministicMSEMidpoint`: Width- and depth-matched deterministic MSE midpoint head
+   without AdaLN/time conditioning (4.60M--4.99M vs. 8.63M--9.13M params; Ablation A —
+   isolates causal value of multimodal Flow Matching on bimodal detours).
 """
 
 from __future__ import annotations
@@ -263,7 +264,7 @@ class ConditionalMidpointFlow(nn.Module):
 
 
 class DeterministicMSEMidpoint(nn.Module):
-    """Parameter-matched deterministic MSE midpoint baseline (Ablation A)."""
+    """Width- and depth-matched deterministic MSE midpoint baseline without AdaLN/time conditioning (4.60M--4.99M vs. 8.63M--9.13M params; Ablation A)."""
 
     def __init__(
         self,

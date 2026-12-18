@@ -1,0 +1,271 @@
+\begin{thebibliography}{38}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Assran et~al.(2023)Assran, Duval, Misra, Bojanowski, Vincent, Rabbat,
+  LeCun, and Ballas]{assran2023ijepa}
+Mahmoud Assran, Quentin Duval, Ishan Misra, Piotr Bojanowski, Pascal Vincent,
+  Michael Rabbat, Yann LeCun, and Nicolas Ballas.
+\newblock Self-supervised learning from images with a joint-embedding
+  predictive architecture.
+\newblock In \emph{CVPR}, 2023.
+
+\bibitem[Assran et~al.(2025)Assran, Bardes, Fan, Garrido, Howes, Komeili,
+  Muckley, Rizvi, Roberts, Sinha, Zholus, Arnaud, Gejji, Martin, Hogan, Dugas,
+  Bojanowski, Khalidov, Labatut, Massa, Szafraniec, Krishnakumar, Li, Ma,
+  Chandar, Meier, LeCun, Rabbat, and Ballas]{assran2025vjepa2}
+Mido Assran, Adrien Bardes, David Fan, Quentin Garrido, Russell Howes, Mojtaba
+  Komeili, Matthew Muckley, Ammar Rizvi, Claire Roberts, Koustuv Sinha, Artem
+  Zholus, Sergio Arnaud, Abha Gejji, Ada Martin, Fran{\c{c}}ois~Robert Hogan,
+  Daniel Dugas, Piotr Bojanowski, Vasil Khalidov, Patrick Labatut, Francisco
+  Massa, Marc Szafraniec, Kapil Krishnakumar, Yong Li, Xiaodong Ma, Sarath
+  Chandar, Franziska Meier, Yann LeCun, Michael Rabbat, and Nicolas Ballas.
+\newblock {V-JEPA 2}: Self-supervised video models enable understanding,
+  prediction and planning.
+\newblock \emph{arXiv preprint arXiv:2506.09985}, 2025.
+
+\bibitem[Balestriero and LeCun(2025)]{balestriero2025lejepa}
+Randall Balestriero and Yann LeCun.
+\newblock {LeJEPA}: Provable and scalable self-supervised learning without the
+  heuristics.
+\newblock \emph{arXiv preprint arXiv:2511.08544}, 2025.
+
+\bibitem[Balestriero et~al.(2026)Balestriero, LeCun, and
+  Varaku]{balestriero2026counterfactual}
+Randall Balestriero, Yann LeCun, and Kerda Varaku.
+\newblock Counterfactual world models: {JEPAs} that reason about ``what if''.
+\newblock \emph{arXiv preprint arXiv:2611.24778}, 2026.
+
+\bibitem[Chane-Sane et~al.(2021)Chane-Sane, Schmid, and
+  Laptev]{chanesane2021ris}
+Elliot Chane-Sane, Cordelia Schmid, and Ivan Laptev.
+\newblock Goal-conditioned reinforcement learning with imagined subgoals.
+\newblock In \emph{ICML}, 2021.
+
+\bibitem[Cheng et~al.(2026)Cheng, Zhang, and Wang]{cheng2026sage}
+Letian Cheng, Qi~Zhang, and Yisen Wang.
+\newblock {SAGE}: Subgoal-conditioned action generation for latent world model
+  planning.
+\newblock \emph{arXiv preprint arXiv:2607.17973}, 2026.
+
+\bibitem[Chi et~al.(2023)Chi, Feng, Du, Xu, Cousineau, Burchfiel, and
+  Song]{chi2023diffusionpolicy}
+Cheng Chi, Siyuan Feng, Yilun Du, Zhenjia Xu, Eric Cousineau, Benjamin
+  Burchfiel, and Shuran Song.
+\newblock Diffusion policy: Visuomotor policy learning via action diffusion.
+\newblock In \emph{RSS}, 2023.
+
+\bibitem[Esser et~al.(2024)Esser, Kulal, Blattmann, Entezari, M{\"u}ller,
+  Saini, Levi, Lorenz, Sauer, Boesel, Podell, Dockhorn, English, Lacey,
+  Goodwin, Marek, and Rombach]{esser2024sd3}
+Patrick Esser, Sumith Kulal, Andreas Blattmann, Rahim Entezari, Jonas
+  M{\"u}ller, Harry Saini, Yam Levi, Dominik Lorenz, Axel Sauer, Frederic
+  Boesel, Dustin Podell, Tim Dockhorn, Zion English, Kyle Lacey, Alex Goodwin,
+  Yannik Marek, and Robin Rombach.
+\newblock Scaling rectified flow transformers for high-resolution image
+  synthesis.
+\newblock In \emph{ICML}, 2024.
+
+\bibitem[Eysenbach et~al.(2019)Eysenbach, Salakhutdinov, and
+  Levine]{eysenbach2019sorb}
+Benjamin Eysenbach, Ruslan Salakhutdinov, and Sergey Levine.
+\newblock Search on the replay buffer: Bridging planning and reinforcement
+  learning.
+\newblock In \emph{NeurIPS}, 2019.
+
+\bibitem[Florence et~al.(2021)Florence, Lynch, Zeng, Ramirez, Wahid, Downs,
+  Wong, Lee, Mordatch, and Tompson]{florence2021ibc}
+Pete Florence, Corey Lynch, Andy Zeng, Oscar Ramirez, Ayzaan Wahid, Laura
+  Downs, Adrian Wong, Johnny Lee, Igor Mordatch, and Jonathan Tompson.
+\newblock Implicit behavioral cloning.
+\newblock In \emph{CoRL}, 2021.
+
+\bibitem[Hafner et~al.(2025)Hafner, Pasukonis, Ba, and
+  Lillicrap]{hafner2025dreamerv3}
+Danijar Hafner, Jurgis Pasukonis, Jimmy Ba, and Timothy Lillicrap.
+\newblock Mastering diverse control tasks through world models.
+\newblock \emph{Nature}, 2025.
+
+\bibitem[Hansen et~al.(2024)Hansen, Su, and Wang]{hansen2024tdmpc2}
+Nicklas Hansen, Hao Su, and Xiaolong Wang.
+\newblock {TD-MPC2}: Scalable, robust world models for continuous control.
+\newblock In \emph{ICLR}, 2024.
+
+\bibitem[Huo et~al.(2026)Huo, Song, and Luo]{huo2026flowjepa}
+Yanchen Huo, Ziying Song, and Yadan Luo.
+\newblock {Flow-JEPA}: Robust latent dynamics for {JEPA} world models via flow
+  matching.
+\newblock \emph{arXiv preprint arXiv:2608.29029}, 2026.
+
+\bibitem[Janner et~al.(2022)Janner, Du, Tenenbaum, and
+  Levine]{janner2022diffuser}
+Michael Janner, Yilun Du, Joshua~B. Tenenbaum, and Sergey Levine.
+\newblock Planning with diffusion for flexible behavior synthesis.
+\newblock In \emph{ICML}, 2022.
+
+\bibitem[Kostrikov et~al.(2022)Kostrikov, Nair, and Levine]{kostrikov2022iql}
+Ilya Kostrikov, Ashvin Nair, and Sergey Levine.
+\newblock Offline reinforcement learning with implicit {Q}-learning.
+\newblock In \emph{ICLR}, 2022.
+
+\bibitem[LeCun(2022)]{lecun2022path}
+Yann LeCun.
+\newblock A path towards autonomous machine intelligence.
+\newblock \emph{OpenReview}, 2022.
+
+\bibitem[Li et~al.(2026)Li, Zhou, Wang, Wang, Zhao, Lou, and Li]{li2026warp}
+Junjie Li, Zhaojiacheng Zhou, Kaixiang Wang, Zihan Wang, QingSong Zhao, Jiong
+  Lou, and Jie Li.
+\newblock {WARP-JEPA}: World-model-in-the-loop amortized rollout planning for
+  frozen hierarchical joint-embedding predictive architectures.
+\newblock \emph{arXiv preprint arXiv:2611.10806}, 2026.
+
+\bibitem[Lipman et~al.(2023)Lipman, Chen, Ben-Hamu, Nickel, and
+  Le]{lipman2023cfm}
+Yaron Lipman, Ricky T.~Q. Chen, Heli Ben-Hamu, Maximilian Nickel, and Matt Le.
+\newblock Flow matching for generative modeling.
+\newblock In \emph{ICLR}, 2023.
+
+\bibitem[Maes et~al.(2026{\natexlab{a}})Maes, Le~Lidec, Facury, Massaudi,
+  Chaurasia, Capuano, Gao, Gillin, Haramati, Scieur, LeCun, and
+  Balestriero]{maes2026swm}
+Lucas Maes, Quentin Le~Lidec, Luiz Facury, Nassim Massaudi, Ayush Chaurasia,
+  Francesco Capuano, Richard Gao, Taj Gillin, Dan Haramati, Damien Scieur, Yann
+  LeCun, and Randall Balestriero.
+\newblock stable-worldmodel: A platform for reproducible world modeling
+  research and evaluation.
+\newblock In \emph{NeurIPS}, 2026{\natexlab{a}}.
+
+\bibitem[Maes et~al.(2026{\natexlab{b}})Maes, Le~Lidec, Scieur, LeCun, and
+  Balestriero]{maes2026lewm}
+Lucas Maes, Quentin Le~Lidec, Damien Scieur, Yann LeCun, and Randall
+  Balestriero.
+\newblock {LeWorldModel}: Stable end-to-end joint-embedding predictive
+  architecture from pixels.
+\newblock In \emph{NeurIPS}, 2026{\natexlab{b}}.
+
+\bibitem[Masip et~al.(2026)Masip, Swinnen, Du, Detry, and
+  Tuytelaars]{masip2026ffjepa}
+Sergi Masip, Jonathan Swinnen, Yurui Du, Renaud Detry, and Tinne Tuytelaars.
+\newblock {FF-JEPA}: Action-free task-conditioned subgoal learning for
+  long-horizon planning with latent world models.
+\newblock \emph{arXiv preprint arXiv:2606.09311}, 2026.
+
+\bibitem[Oved and Wolf(2026)]{oved2026shorthops}
+Tal Oved and Lior Wolf.
+\newblock Short hops, long plans: Training-free long-horizon planning with
+  {JEPA} world models.
+\newblock \emph{arXiv preprint arXiv:2612.11606}, 2026.
+
+\bibitem[Park et~al.(2023)Park, Ghosh, Eysenbach, and Levine]{park2023hiql}
+Seohong Park, Dibya Ghosh, Benjamin Eysenbach, and Sergey Levine.
+\newblock {HIQL}: Offline goal-conditioned {RL} with latent states as actions.
+\newblock In \emph{NeurIPS}, 2023.
+
+\bibitem[Park et~al.(2025)Park, Frans, Eysenbach, and Levine]{park2025ogbench}
+Seohong Park, Kevin Frans, Benjamin Eysenbach, and Sergey Levine.
+\newblock {OGBench}: Benchmarking offline goal-conditioned {RL}.
+\newblock In \emph{ICLR}, 2025.
+
+\bibitem[Peebles and Xie(2023)]{peebles2023dit}
+William Peebles and Saining Xie.
+\newblock Scalable diffusion models with transformers.
+\newblock In \emph{ICCV}, 2023.
+
+\bibitem[Rubinstein(1999)]{rubinstein1999cem}
+Reuven~Y. Rubinstein.
+\newblock The cross-entropy method for combinatorial and continuous
+  optimization.
+\newblock \emph{Methodology and Computing in Applied Probability}, 1999.
+
+\bibitem[Sobal et~al.(2025)Sobal, Zhang, Cho, Balestriero, Rudner, and
+  LeCun]{sobal2025pldm}
+Vlad Sobal, Wancong Zhang, Kyunghyun Cho, Randall Balestriero, Tim G.~J.
+  Rudner, and Yann LeCun.
+\newblock Learning from reward-free offline data: A case for planning with
+  latent dynamics models.
+\newblock In \emph{NeurIPS}, 2025.
+
+\bibitem[Sun et~al.(2026)Sun, Geng, Du, Xu, Wang, Liu, Wang, Yang, Huang, Luo,
+  Chen, Zhang, Hong, Wang, Zhu, Feng, Wang, Dong, Zhao, and
+  Zhang]{sun2026intact}
+Junhan Sun, Qizhao Geng, Jiawei Du, Haoyan Xu, Yuchen Wang, Mingzhe Liu,
+  Qiaozhi Wang, Guangxin Yang, Zengxiang Huang, Haoyang Luo, Jianjie Chen,
+  Haifeng Zhang, Zhengdong Hong, Jingjing Wang, Yuke Zhu, Yigui Feng, Zhexiong
+  Wang, Fanrong Dong, Hao Zhao, and Guofeng Zhang.
+\newblock {INTACT}: Isomorphic intent-to-action learning for search-free world
+  models.
+\newblock \emph{arXiv preprint arXiv:2607.26056}, 2026.
+
+\bibitem[Wang and Isola(2022)]{wang2022iqe}
+Tongzhou Wang and Phillip Isola.
+\newblock Improved representation of asymmetrical distances with interval
+  quasimetric embeddings.
+\newblock In \emph{NeurReps}, 2022.
+
+\bibitem[Wang et~al.(2023)Wang, Torralba, Isola, and Zhang]{wang2023qrl}
+Tongzhou Wang, Antonio Torralba, Phillip Isola, and Amy Zhang.
+\newblock Optimal goal-reaching reinforcement learning via quasimetric
+  learning.
+\newblock In \emph{ICML}, 2023.
+
+\bibitem[Yin et~al.(2026)Yin, Yin, Zhang, Ji, Zhang, Dai, Dong, and
+  Xu]{yin2026driftjepa}
+Menghao Yin, Jiaju Yin, Ke~Zhang, Kangye Ji, Zhenhui Zhang, Taoguang Dai, Xiyue
+  Dong, and Renjing Xu.
+\newblock {Drift-JEPA}: Drift-aware joint-embedding predictive world models for
+  long-horizon visual planning.
+\newblock \emph{arXiv preprint arXiv:2612.22331}, 2026.
+\newblock Accepted at AAAI 2027.
+
+\bibitem[Yu and Ye(2026)]{yu2026t2g}
+Ruilong Yu and Fei Ye.
+\newblock Time-to-goal: Learned temporal metrics for long-horizon planning with
+  {JEPA} world models.
+\newblock \emph{arXiv preprint arXiv:2611.05847}, 2026.
+
+\bibitem[Zhang et~al.(2021)Zhang, Yang, and Stadie]{zhang2021l3p}
+Lunjun Zhang, Ge~Yang, and Bradly~C. Stadie.
+\newblock World model as a graph: Learning latent landmarks for planning.
+\newblock In \emph{ICML}, 2021.
+
+\bibitem[Zhang et~al.(2026{\natexlab{a}})Zhang, Terver, Rabbat, LeCun, and
+  Balestriero]{zhang2026hjepa}
+Wancong Zhang, Basile Terver, Michael Rabbat, Yann LeCun, and Randall
+  Balestriero.
+\newblock {H-JEPA}: End-to-end learning of hierarchical world models for visual
+  planning.
+\newblock \emph{arXiv preprint arXiv:2610.06805}, 2026{\natexlab{a}}.
+
+\bibitem[Zhang et~al.(2026{\natexlab{b}})Zhang, Terver, Zholus, Chitnis,
+  Sutaria, Assran, Balestriero, Bar, LeCun, and Ballas]{zhang2026hwm}
+Wancong Zhang, Basile Terver, Artem Zholus, Soham Chitnis, Harsh Sutaria, Mido
+  Assran, Randall Balestriero, Amir Bar, Yann LeCun, and Nicolas Ballas.
+\newblock Hierarchical planning with latent world models.
+\newblock In \emph{CoRL}, 2026{\natexlab{b}}.
+
+\bibitem[Zhang et~al.(2026{\natexlab{c}})Zhang, Yu, Lian, Liu, Wu, Wu, and
+  Chen]{zhang2026fastjepa}
+Yao Zhang, Bin Yu, Shijie Lian, Haishan Liu, Changti Wu, Yu~Wu, and Kai Chen.
+\newblock {Fast-JEPA}: Advancing the success--latency frontier for latent world
+  models.
+\newblock \emph{arXiv preprint arXiv:2611.25927}, 2026{\natexlab{c}}.
+
+\bibitem[Zhao et~al.(2026)Zhao, Yang, Wang, Guo, Yang, Ling, and
+  Zang]{zhao2026ekr}
+Yican Zhao, Bolin Yang, Ruizhe Wang, Haiyang Guo, Fuji Yang, Bingo Wing-Kuen
+  Ling, and Zelin Zang.
+\newblock Escaping latent traps by remembering: Training-free episodic kernel
+  repulsion for world-model planning.
+\newblock \emph{arXiv preprint arXiv:2611.22470}, 2026.
+
+\bibitem[Zhou et~al.(2025)Zhou, Pan, LeCun, and Pinto]{zhou2025dinowm}
+Gaoyue Zhou, Hengkai Pan, Yann LeCun, and Lerrel Pinto.
+\newblock {DINO-WM}: World models on pre-trained visual features enable
+  zero-shot planning.
+\newblock In \emph{ICML}, 2025.
+
+\end{thebibliography}

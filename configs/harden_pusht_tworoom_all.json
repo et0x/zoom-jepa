@@ -6,7 +6,13 @@
     "veto_mode": "exact_cost",
     "receding_horizon": 5,
     "seed": 42,
-    "goal_offsets": [25, 50, 75]
+    "goal_offsets": [
+      25,
+      50,
+      75
+    ],
+    "attach_k": 1,
+    "charge_goal_dist": false
   },
   {
     "run_id": "harden_pusht_flat_rh3",
@@ -14,7 +20,11 @@
     "arm": "Flat_LeWM_CEM",
     "receding_horizon": 3,
     "seed": 42,
-    "goal_offsets": [25, 50, 75]
+    "goal_offsets": [
+      25,
+      50,
+      75
+    ]
   },
   {
     "run_id": "harden_pusht_shorthops_exactveto_rh3",
@@ -23,7 +33,13 @@
     "veto_mode": "exact_cost",
     "receding_horizon": 3,
     "seed": 42,
-    "goal_offsets": [25, 50, 75]
+    "goal_offsets": [
+      25,
+      50,
+      75
+    ],
+    "attach_k": 1,
+    "charge_goal_dist": false
   },
   {
     "run_id": "harden_pusht_zoom_v2_rh5_strict_s42",
@@ -33,7 +49,11 @@
     "strict_rh5": true,
     "receding_horizon": 5,
     "seed": 42,
-    "goal_offsets": [25, 50, 75]
+    "goal_offsets": [
+      25,
+      50,
+      75
+    ]
   },
   {
     "run_id": "harden_pusht_zoom_v2_unified_s42",
@@ -43,7 +63,11 @@
     "strict_rh5": false,
     "receding_horizon": 5,
     "seed": 42,
-    "goal_offsets": [25, 50, 75]
+    "goal_offsets": [
+      25,
+      50,
+      75
+    ]
   },
   {
     "run_id": "harden_pusht_zoom_v2_unified_s43",
@@ -53,7 +77,11 @@
     "strict_rh5": false,
     "receding_horizon": 5,
     "seed": 43,
-    "goal_offsets": [25, 50, 75]
+    "goal_offsets": [
+      25,
+      50,
+      75
+    ]
   },
   {
     "run_id": "harden_pusht_zoom_v2_unified_s44",
@@ -63,7 +91,11 @@
     "strict_rh5": false,
     "receding_horizon": 5,
     "seed": 44,
-    "goal_offsets": [25, 50, 75]
+    "goal_offsets": [
+      25,
+      50,
+      75
+    ]
   },
   {
     "run_id": "harden_tworoom_zoom_v2_unified_s42",
@@ -73,7 +105,11 @@
     "strict_rh5": false,
     "receding_horizon": 5,
     "seed": 42,
-    "goal_offsets": [25, 50, 75]
+    "goal_offsets": [
+      25,
+      50,
+      75
+    ]
   },
   {
     "run_id": "harden_tworoom_zoom_v2_unified_s43",
@@ -83,7 +119,11 @@
     "strict_rh5": false,
     "receding_horizon": 5,
     "seed": 43,
-    "goal_offsets": [25, 50, 75]
+    "goal_offsets": [
+      25,
+      50,
+      75
+    ]
   },
   {
     "run_id": "harden_tworoom_zoom_v2_unified_s44",
@@ -93,6 +133,10 @@
     "strict_rh5": false,
     "receding_horizon": 5,
     "seed": 44,
-    "goal_offsets": [25, 50, 75]
+    "goal_offsets": [
+      25,
+      50,
+      75
+    ]
   }
 ]

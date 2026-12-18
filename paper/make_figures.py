@@ -19,8 +19,8 @@ DESIGN PRINCIPLES (Zhuang Liu Lab Figure Guide):
 - Cohesive academic ZLab color palette (#2b8a6e emerald, #483e8c indigo, #dc8969
   terracotta, #8c96a0 slate, #1b76d2 blue; WorldBench red-yellow-green heatmap &
   soft colored background blocks).
-- Strict data integrity: all 20 headline metrics programmatically read from raw
-  results/**/summary.json & asserted <= 0.02 pp against paper/verified_facts.json.
+- Strict data integrity: all 33 verified metrics programmatically read from raw
+  results/**/summary.json & asserted <= 0.02 pp against paper/verified_facts.json (v2.2-k8-parity).
 """
 
 from __future__ import annotations
@@ -194,19 +194,30 @@ def _assert_close(name: str, a: float, b: float, tol: float = 0.02) -> None:
 
 
 def load_all_metrics() -> dict[str, Any]:
-    """Load 100% of metrics programmatically from raw summary JSONs and verified_facts.json v2.0."""
+    """Load 100% of metrics programmatically from raw summary JSONs and verified_facts.json (v2.2-k8-parity)."""
     vf = _load_json(VERIFIED_FACTS_PATH)
 
     pt_v1 = _load_json(RESULTS_DIR / "zoom_jepa/zoom_jepa_pusht_v1/summary.json")
     pt_v2 = _load_json(RESULTS_DIR / "zoom_jepa/zoom_jepa_pusht_v2_audit/summary.json")
     pt_sh5 = _load_json(RESULTS_DIR / "zoom_jepa/harden_pusht_shorthops_exactveto_rh5/summary.json")
+    pt_sh_k8 = _load_json(RESULTS_DIR / "zoom_jepa/pusht_shorthops_k8_h75/summary.json")
     pt_z_u = [_load_json(RESULTS_DIR / f"zoom_jepa/harden_pusht_zoom_v2_unified_s{s}/summary.json") for s in (42, 43, 44)]
     pt_u_rates = np.asarray([float(x["results"]["h75"]["success_rate_pct"]) for x in pt_z_u], dtype=float)
 
     tr_v1 = _load_json(RESULTS_DIR / "zoom_jepa/zoom_jepa_tworoom_v1/summary.json")
     tr_v2 = _load_json(RESULTS_DIR / "zoom_jepa/zoom_jepa_tworoom_v2_audit/summary.json")
+    tr_sh_k8 = _load_json(RESULTS_DIR / "zoom_jepa/tworoom_shorthops_k8_h75/summary.json")
     tr_z_u = [_load_json(RESULTS_DIR / f"zoom_jepa/harden_tworoom_zoom_v2_unified_s{s}/summary.json") for s in (42, 43, 44)]
     tr_u_rates = np.asarray([float(x["results"]["h75"]["success_rate_pct"]) for x in tr_z_u], dtype=float)
+
+    tr_fr_42 = _load_json(RESULTS_DIR / "zoom_jepa/tworoom_fresh_heldout_h75/summary.json")
+    tr_fr_43 = _load_json(RESULTS_DIR / "zoom_jepa/tworoom_fresh_heldout_h75_s43/summary.json")
+    tr_fr_44 = _load_json(RESULTS_DIR / "zoom_jepa/tworoom_fresh_heldout_h75_s44/summary.json")
+    tr_fr_zoom = np.asarray([
+        float(tr_fr_42["results"]["ZoomJEPA_v2_Unified_s42"]["h75"]["success_rate_pct"]),
+        float(tr_fr_43["results"]["ZoomJEPA_v2_Unified_s43"]["h75"]["success_rate_pct"]),
+        float(tr_fr_44["results"]["ZoomJEPA_v2_Unified_s44"]["h75"]["success_rate_pct"]),
+    ], dtype=float)
 
     pusht = {
         "flat_h75": float(pt_v1["results_100pct"]["Flat_LeWM_CEM"]["h75"]["success_rate_pct"]),
@@ -216,6 +227,7 @@ def load_all_metrics() -> dict[str, Any]:
         "sh_noveto_h75": float(pt_v2["results"]["ShortHops_NoVeto"]["h75"]["success_rate_pct"]),
         "sh_trueveto_h25": float(pt_sh5["results"]["h25"]["success_rate_pct"]),
         "sh_trueveto_h75": float(pt_sh5["results"]["h75"]["success_rate_pct"]),
+        "sh_k8_h75": float(pt_sh_k8["results"]["h75"]["success_rate_pct"]),
         "zoom_u_h75_mean": float(pt_u_rates.mean()),
         "zoom_u_h75_se": float(pt_u_rates.std(ddof=1) / np.sqrt(len(pt_u_rates))),
         "flow_h75": float(pt_v1["results_100pct"]["ZoomJEPA_Flow_Adaptive"]["h75"]["success_rate_pct"]),
@@ -231,6 +243,11 @@ def load_all_metrics() -> dict[str, Any]:
         "flat_h75": float(tr_v1["results_100pct"]["Flat_LeWM_CEM"]["h75"]["success_rate_pct"]),
         "sh_trueveto_h75": float(tr_v1["results_100pct"]["ShortHops_PAT006"]["h75"]["success_rate_pct"]),
         "sh_noveto_h75": float(tr_v1["results_100pct"]["ShortHops_PAT006"]["h75"]["success_rate_pct"]),
+        "sh_k8_h75": float(tr_sh_k8["results"]["h75"]["success_rate_pct"]),
+        "fresh_flat_h75": float(tr_fr_42["results"]["Flat_LeWM_CEM"]["h75"]["success_rate_pct"]),
+        "fresh_sh_k8_h75": float(tr_fr_42["results"]["ShortHops_k8_Official"]["h75"]["success_rate_pct"]),
+        "fresh_zoom_mean": float(tr_fr_zoom.mean()),
+        "fresh_zoom_se": float(tr_fr_zoom.std(ddof=1) / np.sqrt(len(tr_fr_zoom))),
         "zoom_u_h75_mean": float(tr_u_rates.mean()),
         "zoom_u_h75_se": float(tr_u_rates.std(ddof=1) / np.sqrt(len(tr_u_rates))),
         "v1_25pct_h75": float(tr_v1["results_low_cov_25pct"]["ZoomJEPA_Flow_Adaptive_25pct"]["success_rate_pct"]),
@@ -256,6 +273,8 @@ def load_all_metrics() -> dict[str, Any]:
         "sh_noveto_s42": float(ant_sh_nv_s42["success_rate_pct"]),
         "sh_noveto_s42_wall_s": float(ant_sh_nv_s42.get("eval_wall_s", ant_sh_nv_s42["wall_s"])),
         "sh_trueveto": _load_3seed("zoom_antmaze", "antmaze_shorthops_trueveto"),
+        "sh_k8_noveto": _load_3seed("zoom_antmaze", "antmaze_shorthops_adapt_k8_noveto"),
+        "sh_k8_h4_noveto": _load_3seed("zoom_antmaze", "antmaze_shorthops_adapt_k8_h4_noveto"),
         "hjepa3": _load_3seed("zoom_antmaze", "antmaze_hjepa_l3"),
         "zoom_v2": _load_3seed("zoom_antmaze", "antmaze_zoom_v2_nostitch_on_lewm"),
         "zoom_v3": _load_3seed("zoom_antmaze", "antmaze_zoom_v3_on_lewm"),
@@ -275,6 +294,10 @@ def load_all_metrics() -> dict[str, Any]:
         "sh_proxy": _load_3seed("zoom_cube", "cube_shorthops_pat006"),
         "sh_noveto": _load_3seed("zoom_cube", "cube_shorthops_exactveto"),
         "sh_trueveto": _load_3seed("zoom_cube", "cube_shorthops_trueveto"),
+        "sh_k8_noveto": _load_3seed("zoom_cube", "cube_shorthops_adapt_k8_noveto"),
+        "sh_k8_noveto_rh1": _load_3seed("zoom_cube", "cube_shorthops_adapt_k8_noveto_rh1"),
+        "sh_k8_trueveto": _load_3seed("zoom_cube", "cube_shorthops_adapt_k8_trueveto"),
+        "sh_k8_official": _load_3seed("zoom_cube", "cube_shorthops_official_h5m2_k8"),
         "hjepa4_rh2": _load_3seed("zoom_cube", "cube_hjepa_l4"),
         "hjepa4_rh1": _load_3seed("zoom_cube", "cube_hjepa_l4_rh1"),
         "zoom_rh2": _load_3seed("zoom_cube", "cube_zoom_v2_h2_rh2"),
@@ -298,6 +321,7 @@ def load_all_metrics() -> dict[str, Any]:
         "sh_proxy": _load_3seed("zoom_fourroom", "fourroom_shorthops_pat006"),
         "sh_noveto": _load_3seed("zoom_fourroom", "fourroom_shorthops_exactveto"),
         "sh_trueveto": _load_3seed("zoom_fourroom", "fourroom_shorthops_trueveto"),
+        "sh_k8_trueveto": _load_3seed("zoom_fourroom", "fourroom_shorthops_adapt_k8_trueveto"),
         "hjepa3": _load_3seed("zoom_fourroom", "fourroom_hjepa_l3"),
         "hwm3": _load_3seed("zoom_fourroom", "fourroom_hwm_l3"),
         "zoom_l2": _load_3seed("zoom_fourroom", "fourroom_zoom_v2_l2cost"),
@@ -315,7 +339,7 @@ def load_all_metrics() -> dict[str, Any]:
     fourroom["flat_qm_vs_l2_p"] = _t50_p(fourroom["flat_qm"], fourroom["flat_l2"])
     fourroom["flow_vs_mse_p"] = _t50_p(fourroom["zoom_qm"], fourroom["zoom_mse"])
 
-    # Strict 20-metric verification against paper/verified_facts.json v2.0
+    # Core 20-metric verification against paper/verified_facts.json (v2.2-k8-parity; 33 total assertions below)
     m_tbl = {row["key"]: row for row in vf["summary_tables"]["master_five_benchmark_table"]}
     _assert_close("pusht.zoom", pusht["zoom_u_h75_mean"], m_tbl["pusht"]["zoom_primary_mean"])
     _assert_close("pusht.sh_true", pusht["sh_trueveto_h75"], m_tbl["pusht"]["shorthops_true_exact_veto_mean"])
@@ -339,7 +363,28 @@ def load_all_metrics() -> dict[str, Any]:
                   vf["summary_tables"]["methodological_audit_geodesic_scale_compression_tworoom"]["v2_100pct_zero_retraining_calibrated"]["h_max_eff"])
     tr_f_row = vf["summary_tables"]["flow_vs_mse_ablation_table"][1]
     _assert_close("tworoom.flow_mse_p", tworoom["flow_vs_mse_p"], tr_f_row["p_value"], tol=1e-4)
-    print("[audit] ALL 20 key metrics verified against paper/verified_facts.json v2.0 (max diff <= 0.02 pp)!")
+
+    # Verbatim k=8 parity & held-out assertions against paper/verified_facts.json (v2.2-k8-parity)
+    w7_rows = {r["arm"]: r for r in vf["summary_tables"]["track_w7_tal_oved_parity_table"]["rows"]}
+    _assert_close("w7.pusht_k8", pusht["sh_k8_h75"], w7_rows["ShortHops_k8_Official_RH5"]["sr_mean_pct"])
+    _assert_close("w7.tworoom_k8", tworoom["sh_k8_h75"], w7_rows["ShortHops_k8_Official_OrigSplit_RH5"]["sr_mean_pct"])
+    _assert_close("w7.cube_official", cube["sh_k8_official"]["mean"], w7_rows["ShortHops_Official_h5m2_k8_ExactVeto"]["sr_mean_pct"])
+    _assert_close("w7.cube_k8_noveto", cube["sh_k8_noveto"]["mean"], w7_rows["ShortHops_Adapt_k8_NoVeto"]["sr_mean_pct"])
+    _assert_close("w7.cube_k8_trueveto", cube["sh_k8_trueveto"]["mean"], w7_rows["ShortHops_Adapt_k8_TrueVeto"]["sr_mean_pct"])
+    _assert_close("w7.antmaze_k8_noveto", antmaze["sh_k8_noveto"]["mean"], w7_rows["ShortHops_Adapt_k8_h5m2_1PassNoVeto"]["sr_mean_pct"])
+    _assert_close("w7.fourroom_k8_trueveto", fourroom["sh_k8_trueveto"]["mean"], w7_rows["ShortHops_Adapt_k8_h5m2_TrueVeto"]["sr_mean_pct"])
+    fr_w7 = next(r for r in vf["summary_tables"]["track_w7_tal_oved_parity_table"]["rows"] if "FRESH" in r["benchmark"])
+    _assert_close("w7.tworoom_fresh_flat", tworoom["fresh_flat_h75"], fr_w7["flat_sr_pct"])
+    _assert_close("w7.tworoom_fresh_sh_k8", tworoom["fresh_sh_k8_h75"], fr_w7["shorthops_k8_sr_pct"])
+    _assert_close("w7.tworoom_fresh_zoom", tworoom["fresh_zoom_mean"], fr_w7["zoom_3seed_mean_pct"])
+    # Option A matched control assertions (v2.2-k8-parity)
+    _assert_close("optA.cube_k8_noveto_rh1", cube["sh_k8_noveto_rh1"]["mean"],
+                  vf["benchmarks"]["cube"]["arms"]["ShortHops_Adapt_k8_NoVeto_RH1"]["mean_success_pct"])
+    _assert_close("optA.cube_parity_sh_rh1", cube["sh_k8_noveto_rh1"]["mean"],
+                  vf["summary_tables"]["cube_replan_parity_table"]["ShortHops_Adapt_k8_NoVeto"]["RH1"]["mean"])
+    _assert_close("optA.antmaze_k8_h4_noveto", antmaze["sh_k8_h4_noveto"]["mean"],
+                  vf["benchmarks"]["antmaze"]["arms"]["ShortHops_Adapt_k8_h4m2_1PassNoVeto"]["mean_success_pct"])
+    print("[audit] ALL 33 key metrics verified against paper/verified_facts.json v2.2-k8-parity (max diff <= 0.02 pp)!")
 
     return {
         "pusht": pusht,
@@ -623,21 +668,21 @@ def build_fig2(M: dict[str, Any]) -> None:
             "name": "Push-T\n(h=75)",
             "bars": [
                 ("flat", M["pusht"]["flat_h75"], None),
-                ("sh", M["pusht"]["sh_trueveto_h75"], None),
+                ("sh", M["pusht"]["sh_k8_h75"], None),
                 ("zoom", M["pusht"]["zoom_u_h75_mean"], M["pusht"]["zoom_u_h75_se"]),
             ],
             "pub_hjepa": None,
-            "badge": f"+{M['pusht']['zoom_u_h75_mean'] - M['pusht']['sh_trueveto_h75']:.1f} pp",
+            "badge": f"+{M['pusht']['zoom_u_h75_mean'] - M['pusht']['sh_k8_h75']:.1f} pp",
         },
         {
             "name": "TwoRoom\n(h=75)",
             "bars": [
                 ("flat", M["tworoom"]["flat_h75"], None),
-                ("sh", M["tworoom"]["sh_trueveto_h75"], None),
+                ("sh", M["tworoom"]["sh_k8_h75"], None),
                 ("zoom", M["tworoom"]["zoom_u_h75_mean"], M["tworoom"]["zoom_u_h75_se"]),
             ],
             "pub_hjepa": None,
-            "badge": f"+{M['tworoom']['zoom_u_h75_mean'] - M['tworoom']['sh_trueveto_h75']:.1f} pp",
+            "badge": f"+{M['tworoom']['zoom_u_h75_mean'] - M['tworoom']['sh_k8_h75']:.1f} pp",
         },
         {
             "name": "Visual\nAntMaze",
@@ -654,24 +699,24 @@ def build_fig2(M: dict[str, Any]) -> None:
             "name": "OGBench-\nCube",
             "bars": [
                 ("flat", M["cube"]["flat_rh2"]["mean"], M["cube"]["flat_rh2"]["se"]),
-                ("sh", M["cube"]["sh_noveto"]["mean"], M["cube"]["sh_noveto"]["se"]),
+                ("sh", M["cube"]["sh_k8_noveto"]["mean"], M["cube"]["sh_k8_noveto"]["se"]),
                 ("hjepa", M["cube"]["hjepa4_rh2"]["mean"], M["cube"]["hjepa4_rh2"]["se"]),
                 ("zoom", M["cube"]["zoom_rh2"]["mean"], M["cube"]["zoom_rh2"]["se"]),
                 ("zoom_rh1", M["cube"]["zoom_rh1"]["mean"], M["cube"]["zoom_rh1"]["se"]),
             ],
             "pub_hjepa": M["cube"]["published_hjepa4"]["mean"],
-            "badge": f"+{M['cube']['zoom_rh2']['mean'] - M['cube']['sh_noveto']['mean']:.1f} pp",
+            "badge": f"+{M['cube']['zoom_rh2']['mean'] - M['cube']['sh_k8_noveto']['mean']:.1f} pp",
         },
         {
             "name": "FourRoom\n(1 distractor)",
             "bars": [
                 ("flat", M["fourroom"]["flat_l2"]["mean"], M["fourroom"]["flat_l2"]["se"]),
-                ("sh", M["fourroom"]["sh_trueveto"]["mean"], M["fourroom"]["sh_trueveto"]["se"]),
+                ("sh", M["fourroom"]["sh_k8_trueveto"]["mean"], M["fourroom"]["sh_k8_trueveto"]["se"]),
                 ("hjepa", M["fourroom"]["hjepa3"]["mean"], M["fourroom"]["hjepa3"]["se"]),
                 ("zoom", M["fourroom"]["zoom_qm"]["mean"], M["fourroom"]["zoom_qm"]["se"]),
             ],
             "pub_hjepa": M["fourroom"]["published_hjepa3"]["mean"],
-            "badge": "150/150 (100%)",
+            "badge": "150/150 (0-graph)",
         },
     ]
 
@@ -730,8 +775,8 @@ def build_fig2(M: dict[str, Any]) -> None:
                         fontweight="bold" if mkey in ("zoom", "zoom_rh1") else "normal",
                         color=C["black"], ha="center", va="bottom", zorder=6)
 
-            # Crisp white inside-bar tags for Cube RH=2/RH=1 and FourRoom QM-Cost
-            if g_idx == 3 and mkey == "zoom":
+            # Crisp white inside-bar tags for Cube RH=2/RH=1 (SH-Adapt + Zoom) and FourRoom QM-Cost
+            if g_idx == 3 and mkey in ("sh", "zoom"):
                 ax.text(bx, 10.0, "RH=2", fontsize=8.8, color=C["white"],
                         ha="center", va="bottom", rotation=90, zorder=7)
             elif g_idx == 3 and mkey == "zoom_rh1":
@@ -762,7 +807,7 @@ def build_fig2(M: dict[str, Any]) -> None:
     # Clean 2-row pure-black legend directly above plot (zero title banner, zero bottom footnote!)
     legend_handles = [
         mpatches.Patch(facecolor=C["flat"], edgecolor=C["black"], lw=0.7, label="Flat LeWM"),
-        mpatches.Patch(facecolor=C["shorthops"], edgecolor=C["black"], lw=0.7, label="ShortHops (best variant, 38k–500k graph)"),
+        mpatches.Patch(facecolor=C["shorthops"], edgecolor=C["black"], lw=0.7, label="ShortHops / Adapt (best matched, 38k–500k graph)"),
         mpatches.Patch(facecolor=C["hjepa"], edgecolor=C["black"], lw=0.7, label="H-JEPA (repro)"),
         mpl.lines.Line2D([0], [0], marker="D", color="none", markerfacecolor=C["white"],
                          markeredgecolor=C["hjepa"], markeredgewidth=1.8, markersize=6.8,
@@ -797,8 +842,8 @@ def build_fig3(M: dict[str, Any]) -> None:
     groups_a = [
         ("Flat\nLeWM", (c["flat_rh2"], "RH=2", C["flat_light"], C["black"]),
          (c["flat_rh1"], "RH=1", C["flat_dark"], C["white"])),
-        ("ShortHops\n(graph)", (c["sh_noveto"], "NoVeto", C["shorthops"], C["white"]),
-         (c["sh_trueveto"], "True", C["shorthops_light"], C["black"])),
+        ("SH-Adapt\n(k=8 NV)", (c["sh_k8_noveto"], "RH=2", C["shorthops_light"], C["black"]),
+         (c["sh_k8_noveto_rh1"], "RH=1", C["shorthops"], C["white"])),
         ("H-JEPA-4\n(4-level)", (c["hjepa4_rh2"], "RH=2", C["hjepa_light"], C["black"]),
          (c["hjepa4_rh1"], "RH=1", C["hjepa"], C["white"])),
         ("Zoom-JEPA\n(0-graph)", (c["zoom_rh2"], "RH=2", C["zoom_light"], C["black"]),
@@ -810,8 +855,8 @@ def build_fig3(M: dict[str, Any]) -> None:
 
     pub_c = c["published_hjepa4"]["mean"]
     ax_a.axhline(pub_c, color=C["hjepa"], lw=1.15, ls="--", zorder=2)
-    ax_a.text(-0.46, pub_c + 1.8, f"Published H-JEPA-4 ({pub_c:.1f}%)",
-              fontsize=9.2, color=C["hjepa"], ha="left", va="bottom")
+    ax_a.text(-0.46, pub_c + 1.8, f"Pub. H-JEPA-4 ({pub_c:.1f}%)",
+              fontsize=9.0, color=C["hjepa"], ha="left", va="bottom")
 
     for i, (lbl, b_left, b_right) in enumerate(groups_a):
         for side, (m, tag, col, in_tc) in enumerate((b_left, b_right)):
@@ -819,15 +864,24 @@ def build_fig3(M: dict[str, Any]) -> None:
             ax_a.bar(bx, m["mean"], width=w, color=col, edgecolor=C["black"], lw=0.75, zorder=3)
             ax_a.errorbar(bx, m["mean"], yerr=m["se"], fmt="none", ecolor=C["black"],
                           elinewidth=1.05, capsize=2.6, capthick=1.0, zorder=5)
-            ax_a.text(bx, m["mean"] + m["se"] + 1.8, f"{m['mean']:.1f}",
-                      fontsize=9.4, fontweight="bold" if (i == 3 and side == 1) else "normal",
-                      color=C["black"], ha="center", va="bottom", zorder=6)
-            if m["mean"] >= 16.0:
-                ax_a.text(bx, 4.0, tag, fontsize=8.4 if len(tag) > 4 else 8.8, color=in_tc,
-                          ha="center", va="bottom", rotation=90 if len(tag) > 4 else 0, zorder=6)
+            if i == 1 and side == 0:
+                # Keep 53.3 cleanly inside light-terracotta bar, well clear of the 62.7% dashed line
+                ax_a.text(bx, m["mean"] - 7.5, f"{m['mean']:.1f}", fontsize=9.4,
+                          color=C["black"], ha="center", va="center", zorder=6)
             else:
-                ax_a.text(bx, m["mean"] + m["se"] + 8.5, "True\nveto", fontsize=8.4, color=C["black"],
-                          ha="center", va="bottom", linespacing=1.05, zorder=6)
+                ax_a.text(bx, m["mean"] + m["se"] + 1.8, f"{m['mean']:.1f}",
+                          fontsize=9.4, fontweight="bold" if (i == 3 and side == 1) else "normal",
+                          color=C["black"], ha="center", va="bottom", zorder=6)
+            ax_a.text(bx, 4.0, tag, fontsize=8.8, color=in_tc, ha="center", va="bottom", zorder=6)
+
+    # Subtle upward gain callout on SH-Adapt RH=2 -> RH=1 (+9.3 pp)
+    sh_delta = c["sh_k8_noveto_rh1"]["mean"] - c["sh_k8_noveto"]["mean"]
+    ax_a.text(
+        1.00, 81.5, f"+{sh_delta:.1f} pp",
+        fontsize=9.2, color=C["black"], ha="center", va="center",
+        bbox=dict(boxstyle="square,pad=0.20", facecolor=C["shorthops_bg"], edgecolor=C["black"], lw=0.8),
+        zorder=9,
+    )
 
     # Pure-black sharp collapse arrow on H-JEPA-4
     h_delta = c["hjepa4_rh1"]["mean"] - c["hjepa4_rh2"]["mean"]
@@ -1082,83 +1136,108 @@ def build_fig4(M: dict[str, Any]) -> None:
 # FIGURE 5: Scientific Rigor & Methodological Lessons (Vertically Aligned 2-Panel)
 # =============================================================================
 def build_fig5(M: dict[str, Any]) -> None:
-    """2-panel methodological audit: (a) Geodesic scale compression, (b) 3-way ShortHops veto audit."""
-    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(11.0, 4.45), gridspec_kw={"width_ratios": [0.92, 1.24]})
-    fig.subplots_adjust(top=0.90, bottom=0.22, left=0.068, right=0.992, wspace=0.24)
+    """2-panel methodological audit: (a) Geodesic scale compression + fresh held-out, (b) 3-way ShortHops veto audit."""
+    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(11.4, 4.5), gridspec_kw={"width_ratios": [1.08, 1.18]})
+    fig.subplots_adjust(top=0.90, bottom=0.22, left=0.065, right=0.992, wspace=0.23)
 
     # -------------------------------------------------------------------------
-    # PANEL (a): Geodesic Scale Compression & Zero-Retraining Cure (TwoRoom h=75)
+    # PANEL (a): Geodesic Scale Compression, Cure & Fresh Held-Out (TwoRoom h=75)
     # -------------------------------------------------------------------------
     tr = M["tworoom"]
-    ax_a.set_title("(a) Scale compression cure (TwoRoom h=75)", fontsize=11.2, color=C["black"], pad=10)
+    ax_a.set_title("(a) Scale compression & held-out cure (TwoRoom h=75)", fontsize=11.0, color=C["black"], pad=10)
     ax_a.yaxis.grid(True, color=C["grid"], ls="--", lw=0.75, alpha=0.65, zorder=0)
     ax_a.set_axisbelow(True)
 
-    ax_a.axhline(tr["sh_trueveto_h75"], color=C["shorthops"], lw=1.25, ls="--", zorder=2)
-    ax_a.text(0.56, tr["sh_trueveto_h75"] + 2.2, f"ShortHops ({tr['sh_trueveto_h75']:.0f}%)",
-              fontsize=9.2, color=C["black"], ha="center", va="bottom",
-              bbox=dict(boxstyle="square,pad=0.14", facecolor=C["white"], edgecolor="none", alpha=0.9), zorder=6)
+    # Soft mint background column for strictly disjoint fresh held-out confirmation (split_seed=1337)
+    ax_a.axvspan(2.58, 3.72, color=C["zoom_bg"], zorder=0)
+    ax_a.axvline(2.58, color=C["black"], lw=0.8, ls=":", zorder=2)
 
-    ax_a.axhline(tr["flat_h75"], color=C["flat_dark"], lw=1.1, ls=":", zorder=2)
-    ax_a.text(1.50, tr["flat_h75"], f"Flat ({tr['flat_h75']:.0f}%)",
-              fontsize=9.0, color=C["black"], ha="center", va="center",
-              bbox=dict(boxstyle="square,pad=0.16", facecolor=C["white"], edgecolor=C["black"], lw=0.7), zorder=8)
+    # Official ShortHops k=8 (65%) reference line across original split (zero arrow touch!)
+    ax_a.plot([-0.52, 2.58], [tr["sh_k8_h75"], tr["sh_k8_h75"]], color=C["shorthops"], lw=1.35, ls="--", zorder=2)
+    ax_a.annotate(
+        f"ShortHops\nk=8 ({tr['sh_k8_h75']:.0f}%)",
+        xy=(0.86, tr["sh_k8_h75"]), xytext=(0.86, 80.5),
+        fontsize=8.5, color=C["black"], ha="center", va="center", linespacing=1.1,
+        bbox=dict(boxstyle="square,pad=0.16", facecolor=C["white"], edgecolor=C["shorthops"], lw=0.8),
+        arrowprops=dict(arrowstyle="-|>", color=C["shorthops"], lw=1.1, mutation_scale=9),
+        zorder=8,
+    )
 
-    xa = np.arange(3)
-    vals_a = [tr["v1_25pct_h75"], tr["v1_100pct_h75"], tr["v2_100pct_h75"]]
-    cols_a = [C["blue"], C["red"], C["zoom"]]
+    # Flat reference line (30%) cleanly labeled in open gap between Bar 1 & Bar 2
+    ax_a.plot([-0.52, 2.58], [tr["flat_h75"], tr["flat_h75"]], color=C["flat_dark"], lw=1.05, ls=":", zorder=2)
+    ax_a.text(1.50, tr["flat_h75"], f"Flat {tr['flat_h75']:.0f}%",
+              fontsize=8.3, color=C["black"], ha="center", va="center",
+              bbox=dict(boxstyle="square,pad=0.12", facecolor=C["white"], edgecolor=C["black"], lw=0.7), zorder=8)
+
+    xa = [0.0, 1.0, 2.0, 3.15]
+    vals_a = [tr["v1_25pct_h75"], tr["v1_100pct_h75"], tr["v2_100pct_h75"], tr["fresh_zoom_mean"]]
+    ses_a = [None, None, None, tr["fresh_zoom_se"]]
+    cols_a = [C["blue"], C["red"], C["zoom"], C["zoom_dark"]]
     lbls_a = [
         f"v1 (25%)\n$h_{{\\max}}=5.5$\n($\\bar{{d}}_\\theta={tr['qm_d_rand_25']:.2f}$)",
         f"v1 (100%)\n$h_{{\\max}}=5.5$\n($\\bar{{d}}_\\theta={tr['qm_d_rand_100']:.2f}$)",
         f"v2 (100%)\n$h_{{\\max}}={tr['h_max_eff_v2']:.2f}$\n(same weights)",
+        "v2 (held-out)\nnew 100 eps\n(3-seed)",
     ]
 
-    ax_a.bar(xa, vals_a, width=0.45, color=cols_a, edgecolor=C["black"], lw=0.8, zorder=3)
-    for x, v in zip(xa, vals_a):
-        ax_a.text(x, v + 2.2, f"{v:.1f}%", fontsize=10.2,
-                  fontweight="bold" if x == 2 else "normal",
+    ax_a.bar(xa, vals_a, width=0.43, color=cols_a, edgecolor=C["black"], lw=0.8, zorder=3)
+    for x, v, se in zip(xa, vals_a, ses_a):
+        if se is not None and se > 0:
+            ax_a.errorbar(x, v, yerr=se, fmt="none", ecolor=C["black"], elinewidth=1.05, capsize=2.8, capthick=1.0, zorder=5)
+        y_t = v + (se if se is not None else 0.0) + 2.0
+        ax_a.text(x, y_t, f"{v:.1f}%", fontsize=9.8,
+                  fontweight="bold" if x >= 2.0 else "normal",
                   color=C["black"], ha="center", va="bottom", zorder=6)
 
-    ax_a.text(0, 34, "Splits\nnormally", fontsize=9.2, color=C["white"], ha="center", va="center", zorder=6)
-    ax_a.text(1, 16, "Under-\nsplit", fontsize=9.2, color=C["white"], ha="center", va="center", zorder=6)
-    ax_a.text(2, 46, "0 retrain", fontsize=9.5, color=C["white"], ha="center", va="center", zorder=6)
+    ax_a.text(0.0, 34, "Splits\nnormally", fontsize=8.8, color=C["white"], ha="center", va="center", zorder=6)
+    ax_a.text(1.0, 16, "Under-\nsplit", fontsize=8.8, color=C["white"], ha="center", va="center", zorder=6)
+    ax_a.text(2.0, 46, "0\nretrain", fontsize=8.8, color=C["white"], ha="center", va="center", zorder=6)
+    ax_a.text(3.15, 46, "New\nsplit", fontsize=9.0, color=C["white"], ha="center", va="center", zorder=6)
 
+    # Inverted scaling arrow (0 -> 1)
     inv_d = vals_a[1] - vals_a[0]
     ax_a.annotate(
-        "", xy=(0.82, vals_a[1] + 10.5), xytext=(0.24, vals_a[0] - 4.0),
+        "", xy=(0.80, vals_a[1] + 9.5), xytext=(0.24, vals_a[0] - 6.0),
+        arrowprops=dict(arrowstyle="-|>", color=C["black"], lw=1.4, connectionstyle="arc3,rad=-0.22", mutation_scale=10),
+        zorder=7,
+    )
+    ax_a.text(
+        0.54, 52.5, f"−{abs(inv_d):.0f} pp", fontsize=9.0, color=C["black"], ha="center", va="center",
+        bbox=dict(boxstyle="square,pad=0.18", facecolor=C["red_bg"], edgecolor=C["black"], lw=0.8), zorder=8,
+    )
+
+    # Calibration cure arrow (1 -> 2)
+    cure_d = vals_a[2] - vals_a[1]
+    ax_a.annotate(
+        "", xy=(1.74, vals_a[2] + 3.0), xytext=(1.20, vals_a[1] + 10.0),
         arrowprops=dict(arrowstyle="-|>", color=C["black"], lw=1.5, connectionstyle="arc3,rad=-0.22", mutation_scale=11),
         zorder=7,
     )
     ax_a.text(
-        0.56, 56.5, f"−{abs(inv_d):.0f} pp", fontsize=9.4, color=C["black"], ha="center", va="center",
-        bbox=dict(boxstyle="square,pad=0.20", facecolor=C["red_bg"], edgecolor=C["black"], lw=0.8), zorder=8,
+        1.48, 98.5, f"+{cure_d:.0f} pp (0 retrain)", fontsize=9.1, color=C["black"], ha="center", va="center",
+        bbox=dict(boxstyle="square,pad=0.20", facecolor=C["zoom_bg"], edgecolor=C["black"], lw=0.8), zorder=8,
     )
 
-    cure_d = vals_a[2] - vals_a[1]
-    ax_a.annotate(
-        "", xy=(1.75, vals_a[2] + 3.0), xytext=(1.18, vals_a[1] + 11.0),
-        arrowprops=dict(arrowstyle="-|>", color=C["black"], lw=1.6, connectionstyle="arc3,rad=-0.22", mutation_scale=12),
-        zorder=7,
-    )
+    # Clean top tag for unseen confirmation
     ax_a.text(
-        1.48, 97.5, f"+{cure_d:.0f} pp (0 retrain)", fontsize=9.6, color=C["black"], ha="center", va="center",
-        bbox=dict(boxstyle="square,pad=0.22", facecolor=C["zoom_bg"], edgecolor=C["black"], lw=0.85), zorder=8,
+        3.15, 98.5, "Unseen split", fontsize=9.0, color=C["black"], ha="center", va="center",
+        bbox=dict(boxstyle="square,pad=0.18", facecolor=C["white"], edgecolor=C["black"], lw=0.8), zorder=8,
     )
 
-    ax_a.set_xlim(-0.52, 2.52)
+    ax_a.set_xlim(-0.52, 3.72)
     ax_a.set_ylim(0, 110)
     ax_a.set_yticks([0, 20, 40, 60, 80, 100])
     ax_a.tick_params(axis="y", labelsize=10.5)
     ax_a.set_ylabel("Task Success Rate (%)", fontsize=11.5)
     ax_a.set_xticks(xa)
-    ax_a.set_xticklabels(lbls_a, fontsize=9.8)
+    ax_a.set_xticklabels(lbls_a, fontsize=9.1)
     ax_a.tick_params(axis="x", length=0, pad=5)
     _despine(ax_a)
 
     # -------------------------------------------------------------------------
-    # PANEL (b): Complete 3-Way ShortHops Veto Audit Across 4 Benchmarks
+    # PANEL (b): Complete 3-Way ShortHops / Adapt Veto Audit Across 4 Benchmarks
     # -------------------------------------------------------------------------
-    ax_b.set_title("(b) ShortHops 3-way veto audit", fontsize=11.2, color=C["black"], pad=10)
+    ax_b.set_title("(b) ShortHops / Adapt 3-way veto audit", fontsize=11.0, color=C["black"], pad=10)
     ax_b.yaxis.grid(True, color=C["grid"], ls="--", lw=0.75, alpha=0.65, zorder=0)
     ax_b.set_axisbelow(True)
 
@@ -1167,37 +1246,38 @@ def build_fig5(M: dict[str, Any]) -> None:
     fr = M["fourroom"]
     pt = M["pusht"]
 
+    # Clean matched triplets (zero k=1/k=8 mixing on FourRoom; Cube Proxy k=1 marked with '*')
     audit_groups = [
         {
-            "name": "Visual\nAntMaze",
-            "proxy": (ant["sh_proxy"]["mean"], ant["sh_proxy"]["se"]),
+            "name": "AntMaze\n(k=1, h4)",
+            "proxy": (ant["sh_proxy"]["mean"], ant["sh_proxy"]["se"], False),
             "noveto": (ant["sh_noveto"]["mean"], ant["sh_noveto"]["se"]),
             "true": (ant["sh_trueveto"]["mean"], ant["sh_trueveto"]["se"]),
             "badge": "−8.0 pp",
             "bg": C["shorthops_bg"],
         },
         {
-            "name": "Push-T\n(h=25)",
-            "proxy": (pt["sh_proxy_h25"], None),
+            "name": "Push-T\n(h=25, k=1)",
+            "proxy": (pt["sh_proxy_h25"], None, False),
             "noveto": (pt["sh_noveto_h25"], None),
             "true": (pt["sh_trueveto_h25"], None),
             "badge": "+12.0 pp",
             "bg": C["zoom_bg"],
         },
         {
-            "name": "FourRoom\n(1 distractor)",
-            "proxy": (fr["sh_proxy"]["mean"], fr["sh_proxy"]["se"]),
+            "name": "FourRoom\n(k=1, h4)",
+            "proxy": (fr["sh_proxy"]["mean"], fr["sh_proxy"]["se"], False),
             "noveto": (fr["sh_noveto"]["mean"], fr["sh_noveto"]["se"]),
             "true": (fr["sh_trueveto"]["mean"], fr["sh_trueveto"]["se"]),
-            "badge": "+2.7 pp",
+            "badge": f"+{fr['sh_trueveto']['mean'] - fr['sh_noveto']['mean']:.1f} pp",
             "bg": C["zoom_bg"],
         },
         {
-            "name": "OGBench-\nCube",
-            "proxy": (cb["sh_proxy"]["mean"], cb["sh_proxy"]["se"]),
-            "noveto": (cb["sh_noveto"]["mean"], cb["sh_noveto"]["se"]),
-            "true": (cb["sh_trueveto"]["mean"], cb["sh_trueveto"]["se"]),
-            "badge": "−21.3 pp (91% veto)",
+            "name": "OGBench-Cube\n(RH=2)",
+            "proxy": (cb["sh_proxy"]["mean"], cb["sh_proxy"]["se"], True),
+            "noveto": (cb["sh_k8_noveto"]["mean"], cb["sh_k8_noveto"]["se"]),
+            "true": (cb["sh_k8_trueveto"]["mean"], cb["sh_k8_trueveto"]["se"]),
+            "badge": f"−{abs(cb['sh_k8_trueveto']['mean'] - cb['sh_k8_noveto']['mean']):.1f} pp (91% veto)",
             "bg": C["red_bg"],
         },
     ]
@@ -1208,20 +1288,21 @@ def build_fig5(M: dict[str, Any]) -> None:
     for idx, ag in enumerate(audit_groups):
         cx = xb[idx]
         pts = [
-            (cx - bw - 0.015, ag["proxy"][0], ag["proxy"][1], C["red_light"], "///"),
-            (cx, ag["noveto"][0], ag["noveto"][1], C["shorthops_light"], None),
-            (cx + bw + 0.015, ag["true"][0], ag["true"][1], C["shorthops"], None),
+            (cx - bw - 0.015, ag["proxy"][0], ag["proxy"][1], C["red_light"], "///", ag["proxy"][2]),
+            (cx, ag["noveto"][0], ag["noveto"][1], C["shorthops_light"], None, False),
+            (cx + bw + 0.015, ag["true"][0], ag["true"][1], C["shorthops"], None, False),
         ]
 
         y_top_max = 0.0
-        for px, val, se, fc, ht in pts:
+        for px, val, se, fc, ht, star in pts:
             ax_b.bar(px, val, width=bw, color=fc, edgecolor=C["black"], hatch=ht, lw=0.75, zorder=3)
             if se is not None and se > 0:
                 ax_b.errorbar(px, val, yerr=se, fmt="none", ecolor=C["black"],
                               elinewidth=1.0, capsize=2.5, capthick=0.95, zorder=5)
             top = val + (se if se is not None else 0.0)
             y_top_max = max(y_top_max, top)
-            ax_b.text(px, top + 1.8, f"{val:.1f}", fontsize=8.9, color=C["black"], ha="center", va="bottom", zorder=6)
+            lbl_s = f"{val:.1f}*" if star else f"{val:.1f}"
+            ax_b.text(px, top + 1.8, lbl_s, fontsize=8.9, color=C["black"], ha="center", va="bottom", zorder=6)
 
         badge_y = min(y_top_max + 14.0, 114.5)
         if idx == 2:
@@ -1241,11 +1322,11 @@ def build_fig5(M: dict[str, Any]) -> None:
     ax_b.legend(handles=leg_b, loc="upper center", bbox_to_anchor=(0.50, -0.18),
                 ncol=3, frameon=False, fontsize=9.8, handlelength=1.4, columnspacing=1.1, handletextpad=0.45)
 
-    ax_b.set_xlim(-0.56, 3.86)
+    ax_b.set_xlim(-0.56, 4.00)
     ax_b.set_ylim(0, 123)
     ax_b.set_yticks([0, 20, 40, 60, 80, 100])
     ax_b.tick_params(axis="y", labelsize=10.5)
-    ax_b.set_ylabel("ShortHops Success Rate (%)", fontsize=11.5)
+    ax_b.set_ylabel("ShortHops / Adapt Success Rate (%)", fontsize=11.0)
     ax_b.set_xticks(xb)
     ax_b.set_xticklabels([ag["name"] for ag in audit_groups], fontsize=10.2)
     ax_b.tick_params(axis="x", length=0, pad=6)
