@@ -135,7 +135,7 @@ class ShortHopsPAT006Planner:
     def reset_episode(self, z_goal: torch.Tensor) -> None:
         self._z_goal = z_goal.detach().float().reshape(1, -1).to(self.device)
         if self.attach_k > 1 or self.charge_goal_dist:
-            # Exact Tal Oved solver.py uses multi-source k-attach Dijkstra directly in propose_subgoal
+            # Reference short_hops/solver.py uses multi-source k-attach Dijkstra directly in propose_subgoal
             self._goal_node = -1
             self._dist_to_goal = None
             self._pred_to_goal = None

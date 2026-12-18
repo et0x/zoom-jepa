@@ -341,7 +341,7 @@ def test_short_horizon_excludes_initial_state_frame0() -> None:
     assert torch.allclose(out["actions"][1], torch.full((1, 5), -1.0))
 
 
-def _reference_tal_oved_path(
+def _reference_shorthops_path(
     graph_csr, X_t: torch.Tensor, d1: float, s_cur: torch.Tensor, s_goal: torch.Tensor, knn: int
 ) -> tuple[list[int] | None, float]:
     """Verbatim reference of `TalOved1/Short_Hops_WM/short_hops/solver.py` lines 98-109."""
@@ -393,7 +393,7 @@ def test_k8_attachment_rescues_disconnected_k1_trap() -> None:
 
     # With k=8 attachment, BOTH LatentShortHopGraph AND FastOfflineGraph route cleanly via the chain!
     path_k8, cost_k8 = g_lat.shortest_path_k_attach(z_cur, z_goal, attach_k=8, charge_goal_dist=True)
-    ref_path, ref_cost = _reference_tal_oved_path(
+    ref_path, ref_cost = _reference_shorthops_path(
         g_lat.graph_topo, torch.from_numpy(z_nodes), g_lat.d1, torch.from_numpy(z_cur), torch.from_numpy(z_goal), knn=8
     )
     assert path_k8 == ref_path
@@ -406,7 +406,7 @@ def test_k8_attachment_rescues_disconnected_k1_trap() -> None:
     z_wp, _, dep, _ = pl.propose_subgoal(torch.from_numpy(z_cur))
     assert dep == 1
     assert ref_path is not None and len(ref_path) > 5
-    # Verify reverse virtual-sink cost matches reference Tal Oved cost across random multi-episode queries too
+    # Verify reverse virtual-sink cost matches reference short_hops/solver.py cost across random multi-episode queries too
     rng = np.random.default_rng(7)
     eps_z, eps_id, eps_st = [], [], []
     for e in range(10):
@@ -426,7 +426,7 @@ def test_k8_attachment_rescues_disconnected_k1_trap() -> None:
         zc_q = z_rand[rng.integers(0, len(z_rand))] + rng.normal(0.0, 0.2, size=(4,)).astype(np.float32)
         zg_q = z_rand[rng.integers(0, len(z_rand))] + rng.normal(0.0, 0.2, size=(4,)).astype(np.float32)
         p_lat, c_lat = gl_r.shortest_path_k_attach(zc_q, zg_q, attach_k=8, charge_goal_dist=True)
-        p_ref, c_ref = _reference_tal_oved_path(
+        p_ref, c_ref = _reference_shorthops_path(
             gl_r.graph_topo, torch.from_numpy(z_rand), gl_r.d1, torch.from_numpy(zc_q), torch.from_numpy(zg_q), knn=8
         )
         assert p_lat == p_ref
@@ -440,7 +440,7 @@ def test_k8_attachment_rescues_disconnected_k1_trap() -> None:
             assert not math.isfinite(c_lat)
 
 
-def test_dg_over_d1_goal_distance_charging_matches_tal_oved() -> None:
+def test_dg_over_d1_goal_distance_charging_matches_shorthops() -> None:
     """Prove `dg / d1` goal charging selects the exact same target node/path as `short_hops/solver.py`."""
     import numpy as np
     from zoom_jepa.graph import LatentShortHopGraph
@@ -474,9 +474,9 @@ def test_dg_over_d1_goal_distance_charging_matches_tal_oved() -> None:
     path_no_charge, cost_no_charge = g_lat.shortest_path_k_attach(z_cur, z_goal, attach_k=8, charge_goal_dist=False)
     assert path_no_charge is not None and path_no_charge[-1] != 8
 
-    # With dg/d1 charging, node 8 wins strictly (by 1.5 blocks over node 7), matching Tal Oved verbatim!
+    # With dg/d1 charging, node 8 wins strictly (by 1.5 blocks over node 7), matching short_hops/solver.py verbatim!
     path_ch, cost_ch = g_lat.shortest_path_k_attach(z_cur, z_goal, attach_k=8, charge_goal_dist=True)
-    ref_path, ref_cost = _reference_tal_oved_path(
+    ref_path, ref_cost = _reference_shorthops_path(
         g_lat.graph_topo, torch.from_numpy(coords), g_lat.d1, torch.from_numpy(z_cur), torch.from_numpy(z_goal), knn=8
     )
     assert path_ch == ref_path
