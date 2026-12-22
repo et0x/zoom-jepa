@@ -1,4 +1,4 @@
-"""Track W5 (`H-W5`): Official `FourRoom Distractors` Boss Fight (`Zoom-JEPA v2` vs `H-JEPA-3` & `HWM-3`).
+"""`FourRoom Distractors` Evaluation (`Zoom-JEPA v2` vs. `H-JEPA-3`, `HWM-3`, & `ShortHops-Adapt`).
 
 Runs 100% inside `kevinghst/H-JEPA`'s exact `swm/FourRoomDistractors-v0` stack (`fourroom_flat.yaml`,
 `fourroom_l3.yaml`, `fourroom_tp35_cross2_goal75_n50_d1.pt`, `eval_budget=210`, `goal_offset_steps=60`)
@@ -57,7 +57,7 @@ def _fourroom_latent_diagnostics(
     dist_xy: np.ndarray | None = None,
     device: str = "cuda",
 ) -> dict[str, Any]:
-    """Compute PAT-006 saturation (`d_1 / d_rand`) + agent `xy` vs distractor `xy` k-NN purity (diagnostic only!)."""
+    """Compute ShortHops saturation (`d_1 / d_rand`) + agent `xy` vs distractor `xy` k-NN purity (diagnostic only!)."""
     zf = z.float().numpy()
     same_next = (ep_ids[:-1] == ep_ids[1:]) & (step_ids[1:] == step_ids[:-1] + 1)
     c_src = np.nonzero(same_next)[0]
@@ -266,7 +266,7 @@ def encode_fourroom_multi_seed(
 
 
 # ---------------------------------------------------------------------------
-# Differentiable Distractor-Invariant Quasimetric Local Cost Wrapper (`H-W5b`)
+# Differentiable Distractor-Invariant Quasimetric Local Cost Wrapper (QM-Cost)
 # ---------------------------------------------------------------------------
 
 
@@ -417,7 +417,7 @@ def execute_fourroom_arm(
     out_root: str | Path,
     on_checkpoint: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
-    """Execute a Track W5 `FourRoom Distractors` arm with 100% same-data parity."""
+    """Execute a `FourRoom Distractors` evaluation arm with 100% same-data parity."""
     import stable_worldmodel as swm
     from omegaconf import OmegaConf
     from torchvision.transforms import v2 as transforms

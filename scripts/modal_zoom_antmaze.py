@@ -1,4 +1,4 @@
-"""Standalone Modal Harness for Track W3 (`H-W3`): Visual AntMaze Boss Fight (`Zoom-JEPA v3` vs Official `H-JEPA-3`).
+"""Standalone Modal Harness for Visual AntMaze Evaluation (`Zoom-JEPA v3` vs. `H-JEPA-3` & `ShortHops-Adapt`).
 
 Uses exact official `kevinghst/H-JEPA` pinned environment (`mujoco==3.14.0`, `dm_control==1.0.47`,
 `ogbench==1.2.1`, `gymnasium==1.2.3`, `torch==2.7.1`, `stable-pretraining==0.1.7`) in a dedicated image
@@ -363,8 +363,8 @@ def render_antmaze_gifs_remote(
 
 
 @app.function(gpu="A100-40GB", cpu=8, memory=65536, image=image, volumes={VOLUME_MOUNT: vol}, timeout=10800)
-def run_antmaze_boss_fight_remote(arm_spec: dict[str, Any]) -> dict[str, Any]:
-    """Execute one or more Track W3 Visual AntMaze arms on exact official `expert_grid_d3_n50.pt`."""
+def run_antmaze_eval_remote(arm_spec: dict[str, Any]) -> dict[str, Any]:
+    """Execute one or more Visual AntMaze evaluation arms on exact official `expert_grid_d3_n50.pt`."""
     _prep_remote()
     vol.reload()
     from zoom_jepa.antmaze_runner import execute_antmaze_arm
@@ -383,7 +383,7 @@ def run_antmaze_boss_fight_remote(arm_spec: dict[str, Any]) -> dict[str, Any]:
 
 
 def _cli() -> None:
-    ap = argparse.ArgumentParser(description="Modal runner for Track W3 Visual AntMaze SOTA Boss Fight.")
+    ap = argparse.ArgumentParser(description="Modal runner for Visual AntMaze long-horizon evaluation.")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p_st = sub.add_parser("stage")
@@ -451,7 +451,7 @@ def _cli() -> None:
         out_dir.mkdir(parents=True, exist_ok=True)
         t0 = time.perf_counter()
         with app.run():
-            futs = [run_antmaze_boss_fight_remote.spawn(j) for j in jobs]
+            futs = [run_antmaze_eval_remote.spawn(j) for j in jobs]
             results = []
             for j, f in zip(jobs, futs):
                 r = f.get()

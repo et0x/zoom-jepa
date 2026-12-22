@@ -1,4 +1,4 @@
-"""Local pre-flight unit tests for Track W6/W6b Paper Hardening (Exact Oved & Wolf Cost Veto)."""
+"""Local pre-flight unit tests for Paper Hardening (Exact Oved & Wolf Cost Veto)."""
 
 from __future__ import annotations
 
@@ -344,7 +344,7 @@ def test_short_horizon_excludes_initial_state_frame0() -> None:
 def _reference_shorthops_path(
     graph_csr, X_t: torch.Tensor, d1: float, s_cur: torch.Tensor, s_goal: torch.Tensor, knn: int
 ) -> tuple[list[int] | None, float]:
-    """Verbatim reference of `TalOved1/Short_Hops_WM/short_hops/solver.py` lines 98-109."""
+    """Verbatim reference of `short_hops/solver.py` (Oved & Wolf, 2026) lines 98-109."""
     import numpy as np
     from scipy.sparse.csgraph import dijkstra
 

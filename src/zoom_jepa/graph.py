@@ -1,7 +1,7 @@
 """Training-free topological replay graph (`Short Hops, Long Plans`, Oved & Wolf 2026).
 
-Standalone implementation matching `TalOved1/Short_Hops_WM` (`short_hops/solver.py`)
-with verbatim `k=8` start/goal attachment, normalized `dg / d1` goal charging,
+Standalone implementation matching Oved & Wolf (2026) (`short_hops/solver.py`)
+with `k=8` start/goal attachment, normalized `dg / d1` goal charging,
 and multi-source directed Dijkstra.
 """
 
@@ -14,7 +14,7 @@ import torch
 
 
 class LatentShortHopGraph:
-    """Training-free PAT-006 topological replay graph over offline encoded trajectories."""
+    """Training-free ShortHops topological replay graph over offline encoded trajectories."""
 
     def __init__(
         self,
@@ -38,7 +38,7 @@ class LatentShortHopGraph:
         self.cutoff_mult = float(cutoff_mult)
         self.device = torch.device(device)
 
-        # 1. Measure exact PAT-006 calibration distances: median 1-step d_1 and median random-pair d_rand
+        # 1. Measure ShortHops calibration distances: median 1-step d_1 and median random-pair d_rand
         same_next = (self.ep_ids[:-1] == self.ep_ids[1:]) & (self.step_ids[1:] == self.step_ids[:-1] + 1)
         consec_src = np.nonzero(same_next)[0]
         consec_dst = consec_src + 1
@@ -72,7 +72,7 @@ class LatentShortHopGraph:
         nn_idxs = np.concatenate(nn_idx_chunks, axis=0)    # [N, k_eff]
 
         # 3. Assemble BOTH sparse directed graphs:
-        #    (a) PAT-006 Topological Graph: consecutive = 1.0, k-NN jump = max(dist / d_1, phi_jump)
+        #    (a) ShortHops Topological Graph: consecutive = 1.0, k-NN jump = max(dist / d_1, phi_jump)
         #    (b) DistWeighted Control Graph: consecutive = dist / d_1, k-NN jump = dist / d_1
         cutoff = self.cutoff_mult * self.d1
         rows_topo: list[int] = consec_src.tolist()
@@ -140,7 +140,7 @@ class LatentShortHopGraph:
         charge_goal_dist: bool = True,
         topological: bool = True,
     ) -> tuple[list[int] | None, float]:
-        """Exact `TalOved1/Short_Hops_WM` (`short_hops/solver.py` lines 98-109) shortest path.
+        """Exact Oved & Wolf (2026) `short_hops/solver.py` (`short_hops/solver.py` lines 98-109) shortest path.
 
         Attaches start to its top-`attach_k` nodes (`js`) and goal to its top-`attach_k` nodes (`jg`),
         runs multi-source directed Dijkstra from `js` (`min_only=True`), charges normalized latent goal

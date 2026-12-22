@@ -1,4 +1,4 @@
-"""Standalone Modal Harness for Track W4 (`H-W4`): 3D Robotic Manipulation (`OGBench-Cube`) SOTA Boss Fight.
+"""Standalone Modal Harness for 3D Robotic Manipulation (`OGBench-Cube`) Evaluation.
 
 Uses exact pinned `kevinghst/H-JEPA` stack (`mujoco==3.14.0`, `dm_control==1.0.47`,
 `ogbench==1.2.1`, `gymnasium==1.2.3`, `torch==2.7.1`, `stable-pretraining==0.1.7`, plus `zstd`).
@@ -302,6 +302,8 @@ def render_cube_gifs_remote(
     zoom_receding_horizon: int = 2,
     zoom_adaptive: bool = False,
     gif_subdir: str = "gifs",
+    eval_seed: int | None = None,
+    render_tasks: list[int] | None = None,
 ) -> dict[str, Any]:
     """Record 4 arms side-by-side on `OGBench-Cube` showcase tasks and render 4-panel HD animated GIFs."""
     _prep_remote()
@@ -319,6 +321,8 @@ def render_cube_gifs_remote(
             zoom_receding_horizon=int(zoom_receding_horizon),
             zoom_adaptive=bool(zoom_adaptive),
             gif_subdir=str(gif_subdir),
+            eval_seed=None if eval_seed is None else int(eval_seed),
+            render_tasks=None if render_tasks is None else [int(x) for x in render_tasks],
         )
     finally:
         vol.commit()
@@ -326,8 +330,8 @@ def render_cube_gifs_remote(
 
 
 @app.function(gpu="A100-40GB", cpu=8, memory=65536, image=image, volumes={VOLUME_MOUNT: vol}, timeout=7200)
-def run_cube_boss_fight_remote(arm_spec: dict[str, Any]) -> dict[str, Any]:
-    """Execute one Track W4 OGBench-Cube arm on exact `goal_offset_20_pickup_val.pt` (`batch_size=1`)."""
+def run_cube_eval_remote(arm_spec: dict[str, Any]) -> dict[str, Any]:
+    """Execute one OGBench-Cube evaluation arm on exact `goal_offset_20_pickup_val.pt` (`batch_size=1`)."""
     _prep_remote()
     vol.reload()
     from zoom_jepa.cube_runner import execute_cube_arm
@@ -346,7 +350,7 @@ def run_cube_boss_fight_remote(arm_spec: dict[str, Any]) -> dict[str, Any]:
 
 
 def _cli() -> None:
-    ap = argparse.ArgumentParser(description="Modal runner for Track W4 OGBench-Cube 3D Manipulation Boss Fight.")
+    ap = argparse.ArgumentParser(description="Modal runner for OGBench-Cube 3D manipulation evaluation.")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p_st = sub.add_parser("stage")
@@ -360,6 +364,8 @@ def _cli() -> None:
     p_gf = sub.add_parser("gifs")
     p_gf.add_argument("--tasks", type=int, nargs="+", required=True)
     p_gf.add_argument("--seed", type=int, default=42)
+    p_gf.add_argument("--eval-seed", type=int, default=None)
+    p_gf.add_argument("--render-tasks", type=int, nargs="+", default=None)
     p_gf.add_argument("--eval-budget", type=int, default=30)
     p_gf.add_argument("--zoom-rh", type=int, default=2)
     p_gf.add_argument("--zoom-adaptive", action="store_true")
@@ -389,7 +395,14 @@ def _cli() -> None:
     elif args.cmd == "gifs":
         with app.run():
             rep = render_cube_gifs_remote.remote(
-                list(args.tasks), args.seed, args.eval_budget, args.zoom_rh, bool(args.zoom_adaptive), args.gif_subdir
+                list(args.tasks),
+                args.seed,
+                args.eval_budget,
+                args.zoom_rh,
+                bool(args.zoom_adaptive),
+                args.gif_subdir,
+                args.eval_seed,
+                args.render_tasks,
             )
         out_dir = Path(args.out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -407,7 +420,7 @@ def _cli() -> None:
         out_dir.mkdir(parents=True, exist_ok=True)
         t0 = time.perf_counter()
         with app.run():
-            futs = [run_cube_boss_fight_remote.spawn(j) for j in jobs]
+            futs = [run_cube_eval_remote.spawn(j) for j in jobs]
             results = []
             for j, f in zip(jobs, futs):
                 r = f.get()

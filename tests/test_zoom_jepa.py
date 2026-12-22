@@ -1,4 +1,4 @@
-"""Unit tests for Track W (`Zoom-JEPA` Option 2: Quasimetric Distance, Multimodal Flow Midpoint, Adaptive Zoom Planner)."""
+"""Unit tests for `Zoom-JEPA` ( Quasimetric Distance, Multimodal Flow Midpoint, Adaptive Zoom Planner)."""
 
 from __future__ import annotations
 

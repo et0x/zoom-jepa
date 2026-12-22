@@ -574,7 +574,7 @@ def make_hierarchical_policy(
     seed: int = 42,
     device: str = "cuda",
 ):
-    """Build a `swm.policy.WorldModelPolicy` subclass running ANY Track W planner over exact `swm.solver.CEMSolver`."""
+    """Build a `swm.policy.WorldModelPolicy` subclass running any Zoom-JEPA or baseline planner over exact `swm.solver.CEMSolver`."""
     import stable_worldmodel as swm
 
     solver = swm.solver.CEMSolver(

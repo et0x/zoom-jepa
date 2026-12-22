@@ -31,7 +31,7 @@ from zoom_jepa.models import (
 
 
 class FastOfflineGraph:
-    """Exact GPU Tensor-Core k-NN + PAT-006 Topological Graph scaling smoothly to 500k+ offline nodes."""
+    """GPU Tensor-Core k-NN + ShortHops Topological Graph scaling smoothly to 500k+ offline nodes."""
 
     def __init__(
         self,
@@ -59,7 +59,7 @@ class FastOfflineGraph:
         self.phi_jump = float(phi_jump)
         self.cutoff_mult = float(cutoff_mult)
 
-        # 1. Exact PAT-006 calibration: median 1-step d_1 and median random-pair d_rand
+        # 1. ShortHops calibration: median 1-step d_1 and median random-pair d_rand
         same_next = (self.ep_ids[:-1] == self.ep_ids[1:]) & (self.step_ids[1:] == self.step_ids[:-1] + 1)
         consec_src = np.nonzero(same_next)[0]
         consec_dst = consec_src + 1
@@ -95,7 +95,7 @@ class FastOfflineGraph:
         nn_dists = np.concatenate(nn_dist_chunks, axis=0)
         nn_idxs = np.concatenate(nn_idx_chunks, axis=0)
 
-        # 3. Assemble directed PAT-006 topological CSR graph (consec = 1.0, k-NN jump = max(d/d_1, phi))
+        # 3. Assemble directed ShortHops topological CSR graph (consec = 1.0, k-NN jump = max(d/d_1, phi))
         cutoff = self.cutoff_mult * self.d1
         src_rep = np.repeat(np.arange(self.n_nodes, dtype=np.int64), k_eff)
         dst_flat = nn_idxs.reshape(-1)
@@ -162,7 +162,7 @@ class FastOfflineGraph:
         charge_goal_dist: bool = True,
         limit: float = np.inf,
     ) -> tuple[np.ndarray, np.ndarray, int]:
-        """Exact `TalOved1/Short_Hops_WM` multi-attachment reverse Dijkstra via virtual super-sink.
+        """Exact Oved & Wolf (2026) `short_hops/solver.py` multi-attachment reverse Dijkstra via virtual super-sink.
 
         Equivalent to `min_{a in js, b in jg} (dist_G(a -> b) + dg[b] / d1)` in one O(E) Dijkstra per episode!
         """

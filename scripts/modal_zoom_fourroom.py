@@ -1,4 +1,4 @@
-"""Standalone Modal Harness for Track W5 (`H-W5`): Official `FourRoom Distractors` SOTA Boss Fight.
+"""Standalone Modal Harness for `FourRoom Distractors` Evaluation.
 
 Reuses the exact cached `kevinghst/H-JEPA` Modal image (same layers as `modal_zoom_cube.py`).
 
@@ -284,8 +284,8 @@ def encode_fourroom_all_seeds_remote(seeds: list[int] | None = None) -> dict[str
 
 
 @app.function(gpu="A100-40GB", cpu=8, memory=65536, image=image, volumes={VOLUME_MOUNT: vol}, timeout=7200)
-def run_fourroom_boss_fight_remote(arm_spec: dict[str, Any]) -> dict[str, Any]:
-    """Execute one Track W5 `FourRoom Distractors` arm on exact `fourroom_tp35_cross2_goal75_n50_d1.pt`."""
+def run_fourroom_eval_remote(arm_spec: dict[str, Any]) -> dict[str, Any]:
+    """Execute one `FourRoom Distractors` evaluation arm on exact `fourroom_tp35_cross2_goal75_n50_d1.pt`."""
     _prep_remote()
     vol.reload()
     from zoom_jepa.fourroom_runner import execute_fourroom_arm
@@ -333,7 +333,7 @@ def render_fourroom_gifs_remote(
 
 
 def _cli() -> None:
-    ap = argparse.ArgumentParser(description="Modal runner for Track W5 FourRoom Distractors SOTA Boss Fight.")
+    ap = argparse.ArgumentParser(description="Modal runner for FourRoom Distractors evaluation.")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p_st = sub.add_parser("stage")
@@ -378,7 +378,7 @@ def _cli() -> None:
         out_dir.mkdir(parents=True, exist_ok=True)
         t0 = time.perf_counter()
         with app.run():
-            futs = [run_fourroom_boss_fight_remote.spawn(j) for j in jobs]
+            futs = [run_fourroom_eval_remote.spawn(j) for j in jobs]
             results = []
             for j, f in zip(jobs, futs):
                 r = f.get()

@@ -1,8 +1,8 @@
-"""4-Panel Live Animated Comparison GIF Renderer for `FourRoom Distractors` (`Track W5`).
+"""4-Panel Live Animated Comparison GIF Renderer for `FourRoom Distractors`.
 
 Renders crisp side-by-side 224x224 `FourRoomDistractors-v0` rollouts comparing:
   1. Official `Flat_fourroom_lewm` (`H=23`)
-  2. `ShortHops` (`PAT-006` directed replay graph on frozen flat `fourroom_lewm`)
+  2. `ShortHops` (directed replay graph on frozen flat `fourroom_lewm`)
   3. Official `H-JEPA-3` (3-level hierarchical world model & planner)
   4. `Zoom-JEPA v2` (Ours: pure neural zero-graph planner on frozen flat `fourroom_lewm`)
 """

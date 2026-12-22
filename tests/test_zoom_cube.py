@@ -1,4 +1,4 @@
-"""Local pre-flight unit tests for Track W4 (`OGBench-Cube`) solver protocol & choke-point zoom."""
+"""Local pre-flight unit tests for `OGBench-Cube` solver protocol & choke-point zoom."""
 
 from __future__ import annotations
 

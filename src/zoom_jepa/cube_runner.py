@@ -1,4 +1,4 @@
-"""Track W4 (`H-W4`): Official 3D Robotic Manipulation Boss Fight (`OGBench-Cube`).
+"""3D Robotic Manipulation Evaluation (`OGBench-Cube`).
 
 Runs 100% inside the official `kevinghst/H-JEPA` stack (`swm/OGBCube-v0`, `mujoco==3.14.0`,
 `ogbench==1.2.1`, `GradientSolver` with exact `batch_size=1`, `goal_offset_20_pickup_val.pt`,
@@ -46,7 +46,7 @@ def _cube_latent_diagnostics(
     block_pos: np.ndarray | None = None,
     device: str = "cuda",
 ) -> dict[str, Any]:
-    """Compute PAT-006 saturation (`d_1 / d_rand`) + physical 3D cube `(x,y,z)` k-NN precision (diagnostic only!)."""
+    """Compute ShortHops saturation (`d_1 / d_rand`) + physical 3D cube `(x,y,z)` k-NN precision (diagnostic only!)."""
     zf = z.float().numpy()
     same_next = (ep_ids[:-1] == ep_ids[1:]) & (step_ids[1:] == step_ids[:-1] + 1)
     c_src = np.nonzero(same_next)[0]
@@ -575,7 +575,7 @@ def execute_cube_arm(
     out_root: str | Path,
     on_checkpoint: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
-    """Execute a Track W4 `OGBench-Cube` SOTA Boss Fight arm with 100% same-data parity & exact `batch_size=1`."""
+    """Execute an `OGBench-Cube` evaluation arm with 100% same-data parity & exact `batch_size=1`."""
     import stable_worldmodel as swm
     from omegaconf import OmegaConf
     from torchvision.transforms import v2 as transforms
@@ -753,7 +753,7 @@ def execute_cube_arm(
             attach_k = int(arm_spec.get("attach_k", 8))
             charge_goal_dist = bool(arm_spec.get("charge_goal_dist", True))
             print(
-                f"[{run_id}] Building directed PAT-006 FastOfflineGraph on {len(z_train)} nodes "
+                f"[{run_id}] Building directed ShortHops FastOfflineGraph on {len(z_train)} nodes "
                 f"(100% of 9,800 eps, hop={hop_h}, m={margin_m}, attach_k={attach_k}, veto={veto_mode})...",
                 flush=True,
             )

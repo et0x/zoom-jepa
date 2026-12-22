@@ -1,7 +1,7 @@
 """Head-to-Head Planners Sharing the Exact Same Frozen LeWM Encoder, Predictor, and CEM Solver:
 
 1. `FlatDirectPlanner`: Direct `LeWM + CEM` aimed straight at `z_goal` (Baseline 1).
-2. `ShortHopsPAT006Planner`: Exact `Short Hops, Long Plans` (`arXiv:2612.11606`, `PAT-006`)
+2. `ShortHopsPAT006Planner`: Exact `Short Hops, Long Plans` (`arXiv:2612.11606`)
    training-free topological replay graph (`k=8`, cutoff `2*d_1`, consec=1, jump `phi=2`,
    short hop `h=5`, margin `m=2`, saturation-aware direct veto `d_1 < 0.5*d_rand`) (Baseline 2).
 3. `ZoomJEPAPlanner` (Option 2 — ZERO replay graph at test time!):
@@ -36,8 +36,8 @@ class SubgoalProposal:
     zoom_depth: int                 # Recursive split depth used (0 = direct goal)
     used_direct_veto: bool = False
     extra_zoom_triggered: bool = False
-    direct_veto_goal: torch.Tensor | None = None    # Exact PAT-006 post-solver cost veto goal
-    direct_veto_thresh: float | None = None         # Exact PAT-006 post-solver threshold (d_1^2)
+    direct_veto_goal: torch.Tensor | None = None    # Exact ShortHops post-solver cost veto goal
+    direct_veto_thresh: float | None = None         # Exact ShortHops post-solver threshold (d_1^2)
 
 
 class FlatDirectPlanner:
@@ -67,7 +67,7 @@ class FlatDirectPlanner:
 
 
 class ShortHopsPAT006Planner:
-    """Exact `Short Hops, Long Plans` (`arXiv:2612.11606`, `PAT-006`) Topological Replay Graph Planner."""
+    """Exact `Short Hops, Long Plans` (`arXiv:2612.11606`) Topological Replay Graph Planner."""
 
     name = "ShortHops_PAT006"
 
@@ -278,7 +278,7 @@ class ZoomJEPAPlanner:
             self.h_min = float(h_min)
             self.pop_thresh = float(pop_thresh)
         self.horizon_max = int(horizon_max)
-        # Saturation-aware horizon floor (exact PAT-006 saturation boundary sat_ratio >= 0.5)
+        # Saturation-aware horizon floor (ShortHops saturation boundary sat_ratio >= 0.5)
         if self.sat_ratio is not None and self.sat_ratio >= 0.5:
             self.horizon_min = int(horizon_max)
         else:

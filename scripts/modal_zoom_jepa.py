@@ -1,4 +1,4 @@
-"""Standalone Modal GPU/CPU Harness for Track W (`H-W1`: Adaptive Coarse-to-Fine `Zoom-JEPA`).
+"""Standalone Modal GPU/CPU Harness for Adaptive Coarse-to-Fine `Zoom-JEPA` (Push-T & TwoRoom).
 
 Standalone Modal runner for Push-T & TwoRoom LeWM benchmarks.
 Uses persistent Modal Volume (`ZOOM_JEPA_MODAL_VOLUME`, default `zoom-jepa-vol`) under dedicated subpaths:
@@ -403,7 +403,7 @@ def run_zoom_jepa_suite_remote(job_spec: dict[str, Any]) -> dict[str, Any]:
 
 @app.function(gpu="A100-40GB", cpu=8, memory=49152, image=image, volumes={VOLUME_MOUNT: vol}, timeout=10800)
 def run_zoom_jepa_v2_audit_remote(env_key: str) -> dict[str, Any]:
-    """Track W-v2 (`H-W2`): scale-invariant TwoRoom calibration + Push-T ShortHops fairness audit."""
+    """Scale-invariant TwoRoom calibration + Push-T ShortHops fairness audit."""
     _prep_remote()
     vol.reload()
     from zoom_jepa.runner import execute_zoom_jepa_v2_audit
@@ -420,7 +420,7 @@ def run_zoom_jepa_v2_audit_remote(env_key: str) -> dict[str, Any]:
 
 @app.function(gpu="A100-40GB", cpu=8, memory=49152, image=image, volumes={VOLUME_MOUNT: vol}, timeout=10800)
 def run_zoom_jepa_hardening_remote(job_spec: dict[str, Any]) -> dict[str, Any]:
-    """Track W6 (`H-W6`): Paper hardening on Push-T & TwoRoom (exact Oved & Wolf veto, RH parity, 3-seed rev_leak=0.05)."""
+    """Paper hardening on Push-T & TwoRoom (exact Oved & Wolf veto, RH parity, 3-seed rev_leak=0.05)."""
     _prep_remote()
     vol.reload()
     from zoom_jepa.runner import execute_zoom_jepa_hardening
@@ -489,7 +489,7 @@ def render_comparison_gifs_remote(
 
 
 def _cli() -> None:
-    ap = argparse.ArgumentParser(description="Modal runner for Track W Zoom-JEPA apples-to-apples benchmark.")
+    ap = argparse.ArgumentParser(description="Modal runner for Zoom-JEPA Push-T and TwoRoom evaluation.")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p_st = sub.add_parser("stage")
@@ -529,6 +529,7 @@ def _cli() -> None:
     p_gif.add_argument("--out-dir", default="results/zoom_jepa/gifs")
 
     p_gif2 = sub.add_parser("render-gifs-v2")
+    p_gif2.add_argument("--envs", nargs="+", default=["pusht", "tworoom"], choices=["pusht", "tworoom"])
     p_gif2.add_argument("--out-dir", default="results/gifs_v2")
 
     args = ap.parse_args()
@@ -651,12 +652,22 @@ def _cli() -> None:
     elif args.cmd == "render-gifs-v2":
         out_dir = Path(args.out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
+        # Strictly unanimous 3-seed episodes (Flat=0, Zoom 4k=3/3, ShortHops 4k unanimous 3/3 or 0/3)
         specs_by_env = {
-            "pusht": [{"tag": "both_beat_flat", "ep_id": 1410, "start_step": 36, "slot": 3}],
-            "tworoom": [{"tag": "both_beat_flat", "ep_id": 446, "start_step": 2, "slot": 0}],
+            "pusht": [
+                {"tag": "both_1", "ep_id": 3151, "start_step": 50, "slot": 13},
+                {"tag": "both_2", "ep_id": 3605, "start_step": 26, "slot": 16},
+                {"tag": "both_3", "ep_id": 5378, "start_step": 58, "slot": 23},
+                {"tag": "both_4", "ep_id": 5858, "start_step": 57, "slot": 24},
+            ],
+            "tworoom": [
+                {"tag": "heldout_both", "ep_id": 2030, "start_step": 2, "slot": 25},
+            ],
         }
+        specs_by_env = {e: specs_by_env[e] for e in args.envs}
         t0 = time.perf_counter()
-        manifest: dict[str, Any] = {}
+        man_path = out_dir / "lewm_2d_gif_manifest_v2.json"
+        manifest: dict[str, Any] = json.loads(man_path.read_text(encoding="utf-8")) if man_path.exists() else {}
         with app.run():
             futs = {
                 e: render_comparison_gifs_remote.spawn(e, eps, True)
@@ -668,15 +679,16 @@ def _cli() -> None:
                 for item in r["rendered"]:
                     gif_b = item.pop("gif_bytes")
                     png_b = item.pop("png_bytes")
-                    g_dst = out_dir / f"{e}_rollout.gif"
-                    p_dst = out_dir / f"{e}_rollout_final.png"
+                    g_dst = out_dir / f"{e}_ep{item['ep_id']}_{item['tag']}_4k.gif"
+                    p_dst = out_dir / f"{e}_ep{item['ep_id']}_{item['tag']}_4k_final.png"
                     g_dst.write_bytes(gif_b)
                     p_dst.write_bytes(png_b)
                     item["local_gif"] = str(g_dst)
                     item["local_png"] = str(p_dst)
                     saved.append(item)
                 manifest[e] = {"wall_s": r["wall_s"], "items": saved}
-                print(f"[GIF-v2 OK] {e} wall={r['wall_s']}s outcomes={saved[0]['outcomes']} steps={saved[0]['steps_used']}", flush=True)
+                for it in saved:
+                    print(f"[GIF-v2 OK] {e} ep={it['ep_id']} outcomes={it['outcomes']} steps={it['steps_used']}", flush=True)
         (out_dir / "lewm_2d_gif_manifest_v2.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
         print(f"RENDER_GIFS_V2_DONE wall={round(time.perf_counter() - t0, 2)}s")
     elif args.cmd == "render-gifs":

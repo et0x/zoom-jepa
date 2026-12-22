@@ -1,4 +1,4 @@
-"""Local pre-flight unit tests for Track W5 (`FourRoom Distractors`) QuasimetricLocalCostModel."""
+"""Local pre-flight unit tests for `FourRoom Distractors` QuasimetricLocalCostModel."""
 
 from __future__ import annotations
 

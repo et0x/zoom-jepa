@@ -1,4 +1,4 @@
-"""Full Apples-to-Apples Track W (`H-W1`) Benchmark Runner on Official Frozen `LeWM` + `stable-worldmodel`.
+"""Benchmark Runner on Official Frozen `LeWM` + `stable-worldmodel`.
 
 Evaluates ALL 5 pre-registered arms + `25%` low-coverage stress test on EXACT PAIRED held-out test episodes
 (`train_eps ∩ test_eps == ∅`) across `goal_offset ∈ {25, 50, 75}` (`eval_budget = 2 * goal_offset`):
@@ -230,7 +230,7 @@ def execute_zoom_jepa_benchmark(
     ckpts_root: str | Path,
     out_root: str | Path,
 ) -> dict[str, Any]:
-    """Run complete Track W (`H-W1`) training + paired simulator evaluation for one environment (`pusht` or `tworoom`)."""
+    """Run complete training + paired simulator evaluation for one environment (`pusht` or `tworoom`)."""
     import stable_worldmodel as swm
 
     t_job = time.perf_counter()
@@ -332,7 +332,7 @@ def execute_zoom_jepa_benchmark(
         out_dir / "zoom_jepa_100pct.pt",
     )
 
-    # Build exact PAT-006 Short Hops replay graph strictly on `train_eps` (shared across parallel env planners!)
+    # Build ShortHops replay graph strictly on `train_eps` (shared across parallel env planners!)
     t_g = time.perf_counter()
     sh_attach_k = int(job_spec.get("attach_k", 8))
     sh_charge_gd = bool(job_spec.get("charge_goal_dist", True))
@@ -350,7 +350,7 @@ def execute_zoom_jepa_benchmark(
     graph_build_s = round(time.perf_counter() - t_g, 2)
     train_wall_s = round(time.perf_counter() - t_tr, 2)
     print(
-        f"[{run_id}] PAT-006 graph built in {graph_build_s}s "
+        f"[{run_id}] ShortHops graph built in {graph_build_s}s "
         f"(nodes={pat006_proto.graph.n_nodes}, sat={pat006_proto.sat_ratio:.3f}, veto={pat006_proto.veto_allowed})",
         flush=True,
     )
@@ -539,7 +539,7 @@ def execute_zoom_jepa_v2_audit(
     chunk_envs: int = 50,
     cem_batch_size: int = 25,
 ) -> dict[str, Any]:
-    """Track W-v2 (`H-W2`): Scale-invariant `Zoom-JEPA v2` calibration on saved 100% weights + `PRO-001` ShortHops audit."""
+    """Zoom-JEPA v2: Scale-invariant `Zoom-JEPA v2` calibration on saved 100% weights + ShortHops veto audit."""
     import stable_worldmodel as swm
     from scipy.sparse import csr_matrix
     from zoom_jepa.models import (
@@ -614,7 +614,7 @@ def execute_zoom_jepa_v2_audit(
     }
 
     if env_key == "tworoom":
-        # Verify H-W2 scale-invariant calibration on TwoRoom using exact already-saved v1 weights!
+        # Verify v2 scale-invariant calibration on TwoRoom using exact already-saved v1 weights!
         arms = {
             "ZoomJEPA_v2_Stack": (
                 [25, 50, 75],
@@ -794,7 +794,7 @@ def execute_zoom_jepa_hardening(
     ckpts_root: str | Path,
     out_root: str | Path,
 ) -> dict[str, Any]:
-    """Track W6 (`H-W6`): Paper Hardening on official `Push-T` & `TwoRoom` (`LeWM` + `CEMSolver`).
+    """Paper Hardening on official `Push-T` & `TwoRoom` (`LeWM` + `CEMSolver`).
 
     Supports:
       - `ShortHops_ExactVeto`: Exact Oved & Wolf (arXiv:2612.11606) post-CEM cost veto (`cost <= d_1^2`), at RH=5 or RH=3.
@@ -877,7 +877,7 @@ def execute_zoom_jepa_hardening(
     }
 
     if arm == "FreshHeldOut_Confirm":
-        # Track W7: Brand-new unseen held-out episodes strictly disjoint from BOTH train_eps AND orig test_eps!
+        # Brand-new unseen held-out episodes strictly disjoint from BOTH train_eps AND orig test_eps!
         from zoom_jepa.models import ConditionalMidpointFlow, QuasimetricStepDistance
 
         fresh_seed = int(job_spec.get("fresh_split_seed", 1337))

@@ -1,8 +1,8 @@
-"""4-Panel Live Animated 3D Robotic Manipulation GIF Renderer for `OGBench-Cube` (`Track W4`).
+"""4-Panel Live Animated 3D Robotic Manipulation GIF Renderer for `OGBench-Cube`.
 
 Renders crisp side-by-side 224x224 3D tabletop manipulation GIFs comparing:
   1. Official `Flat_cube_lewm` (`H=4`, frozen flat `cube_lewm`)
-  2. `ShortHops` (`PAT-006`, directed replay graph on frozen flat `cube_lewm`)
+  2. `ShortHops` (directed replay graph on frozen flat `cube_lewm`)
   3. Official `H-JEPA-4` (AMI Labs 4-level hierarchical world model & planner)
   4. `Zoom-JEPA v2` (Ours: pure neural, ZERO graph at train OR test time on frozen flat `cube_lewm`)
 
@@ -331,6 +331,8 @@ def render_cube_comparison_gifs(
     zoom_receding_horizon: int = 2,
     zoom_adaptive: bool = False,
     gif_subdir: str = "gifs",
+    eval_seed: int | None = None,
+    render_tasks: list[int] | None = None,
     device: str = "cuda",
 ) -> dict[str, Any]:
     """Record 4 arms side-by-side on `OGBench-Cube` showcase tasks and compose 4-panel animated GIFs."""
@@ -367,11 +369,12 @@ def render_cube_comparison_gifs(
     lewm_l1.planning_context = 1
     lewm_proc = _load_cube_normalizer(lewm_dir)
 
+    run_seed = int(seed if eval_seed is None else eval_seed)
     # 1) Official Flat LeWM (H=4)
     pol_flat = swm.policy.WorldModelPolicy(
         solver=swm.solver.GradientSolver(
             model=lewm_l1, n_steps=90, batch_size=1, var_scale=1.0, num_samples=800, action_noise=0.0,
-            device=device, seed=seed, optimizer_cls=torch.optim.AdamW, optimizer_kwargs={"lr": 0.05},
+            device=device, seed=run_seed, optimizer_cls=torch.optim.AdamW, optimizer_kwargs={"lr": 0.05},
         ),
         config=swm.PlanConfig(horizon=4, receding_horizon=2, action_block=5, cost_last_n=2),
         process=lewm_proc,
@@ -379,10 +382,10 @@ def render_cube_comparison_gifs(
         eval_budget=eval_budget,
     )
     rec_flat = _record_cube_rollouts(
-        policy=pol_flat, process=lewm_proc, eval_trajs_path=eval_trajs, task_indices=task_indices, eval_budget=eval_budget, seed=seed, arm_label="Flat_LeWM"
+        policy=pol_flat, process=lewm_proc, eval_trajs_path=eval_trajs, task_indices=task_indices, eval_budget=eval_budget, seed=run_seed, arm_label="Flat_LeWM"
     )
 
-    # 2) ShortHops PAT-006 (directed on frozen flat `cube_lewm`)
+    # 2) ShortHops (directed on frozen flat `cube_lewm`)
     cache = torch.load(ds_root / f"cube_lewm_s{seed}_latents.pt", map_location="cpu", weights_only=False)
     z_train = cache["z_train"]
     ep_train = np.asarray(cache["ep_train"], dtype=np.int64)
@@ -394,7 +397,7 @@ def render_cube_comparison_gifs(
         hjepa_model=lewm_model,
         inner_solver=swm.solver.GradientSolver(
             model=lewm_l1, n_steps=90, batch_size=1, var_scale=1.0, num_samples=400, action_noise=0.0,
-            device=device, seed=seed, optimizer_cls=torch.optim.AdamW, optimizer_kwargs={"lr": 0.1},
+            device=device, seed=run_seed, optimizer_cls=torch.optim.AdamW, optimizer_kwargs={"lr": 0.1},
         ),
         planner_factory=lambda i: _FastShortHopsAntPlanner(
             graph, hop_h=2, margin_m=1, horizon=2, veto_mode="none", attach_k=8, charge_goal_dist=True, device=device
@@ -411,7 +414,7 @@ def render_cube_comparison_gifs(
         eval_budget=eval_budget,
     )
     rec_sh = _record_cube_rollouts(
-        policy=pol_sh, process=lewm_proc, eval_trajs_path=eval_trajs, task_indices=task_indices, eval_budget=eval_budget, seed=seed, arm_label="ShortHops"
+        policy=pol_sh, process=lewm_proc, eval_trajs_path=eval_trajs, task_indices=task_indices, eval_budget=eval_budget, seed=run_seed, arm_label="ShortHops"
     )
     del graph
     torch.cuda.empty_cache()
@@ -426,6 +429,8 @@ def render_cube_comparison_gifs(
     hj_proc = _load_cube_normalizer(hj_dir)
     cfg_hj = OmegaConf.load("/root/H-JEPA/h_jepa/config/eval/cube_l4.yaml")
     cfg_hj.seed = seed
+    for lv in range(1, hj_model.num_levels + 1):
+        cfg_hj.solver.solvers[f"level{lv}"].batch_size = 1
     pol_hj = swm.policy.WorldModelPolicy(
         solver=build_hierarchical_solver(cfg_hj, hj_model),
         config=_build_policy_plan_config(cfg_hj),
@@ -434,7 +439,7 @@ def render_cube_comparison_gifs(
         eval_budget=eval_budget,
     )
     rec_hj = _record_cube_rollouts(
-        policy=pol_hj, process=hj_proc, eval_trajs_path=eval_trajs, task_indices=task_indices, eval_budget=eval_budget, seed=seed, arm_label="H_JEPA_L4"
+        policy=pol_hj, process=hj_proc, eval_trajs_path=eval_trajs, task_indices=task_indices, eval_budget=eval_budget, seed=run_seed, arm_label="H_JEPA_L4"
     )
     del hj_model
     torch.cuda.empty_cache()
@@ -454,7 +459,7 @@ def render_cube_comparison_gifs(
         hjepa_model=lewm_model,
         inner_solver=swm.solver.GradientSolver(
             model=lewm_l1, n_steps=90, batch_size=1, var_scale=1.0, num_samples=400, action_noise=0.0,
-            device=device, seed=seed, optimizer_cls=torch.optim.AdamW, optimizer_kwargs={"lr": 0.1},
+            device=device, seed=run_seed, optimizer_cls=torch.optim.AdamW, optimizer_kwargs={"lr": 0.1},
         ),
         planner_factory=lambda i: ZoomJEPAPlanner(
             qm, flow,
@@ -478,12 +483,15 @@ def render_cube_comparison_gifs(
         eval_budget=eval_budget,
     )
     rec_z2 = _record_cube_rollouts(
-        policy=pol_z2, process=lewm_proc, eval_trajs_path=eval_trajs, task_indices=task_indices, eval_budget=eval_budget, seed=seed, arm_label="Zoom_JEPA_v2"
+        policy=pol_z2, process=lewm_proc, eval_trajs_path=eval_trajs, task_indices=task_indices, eval_budget=eval_budget, seed=run_seed, arm_label="Zoom_JEPA_v2"
     )
 
     panel_records = [rec_flat, rec_sh, rec_hj, rec_z2]
+    render_set = set(int(x) for x in render_tasks) if render_tasks else None
     rendered = []
     for slot_i, t_idx in enumerate(task_indices):
+        if render_set is not None and int(t_idx) not in render_set:
+            continue
         out_gif = gif_dir / f"cube_task{t_idx:02d}_4panel.gif"
         out_png = gif_dir / f"cube_task{t_idx:02d}_4panel_final.png"
         info = compose_4panel_cube_gif(

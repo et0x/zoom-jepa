@@ -1,6 +1,6 @@
-"""Side-by-Side Comparison GIF Renderer for Track W (`Flat LeWM` vs `ShortHops PAT-006` vs `Zoom-JEPA v2`).
+"""Side-by-Side Comparison GIF Renderer (`Flat LeWM` vs. `ShortHops` vs. `Zoom-JEPA v2`).
 
-Renders crisp 4-panel animated GIFs (`[ Target Goal | Flat LeWM + CEM | ShortHops (PAT-006) | Zoom-JEPA v2 ]`)
+Renders crisp 4-panel animated GIFs (`[ Target Goal | Flat LeWM + CEM | ShortHops (k=8, 2k) | Zoom-JEPA v2 ]`)
 directly from official `swm.World.evaluate(...)` rollouts on exact paired held-out 75-step episodes,
 with live step counters, PASS/FAIL borders, and Zoom-JEPA live `(depth, H_eff, EXTRA ZOOM)` HUD!
 """
@@ -489,7 +489,7 @@ def render_env_comparison_gifs(
                     "accent": (140, 150, 165),
                 },
                 {
-                    "title": "ShortHops (k=8, 4k)" if use_4k else "ShortHops (PAT-006)",
+                    "title": "ShortHops (k=8, 4k)" if use_4k else "ShortHops (k=8, 2k)",
                     "kind": "shorthops",
                     "frames": rec_sh["frames"][idx],
                     "hud": rec_sh["hud"][idx],

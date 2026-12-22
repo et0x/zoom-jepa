@@ -1,8 +1,8 @@
-"""4-Panel Dual-View Live Animated Comparison GIF Renderer for Visual AntMaze (`Track W3b`).
+"""4-Panel Dual-View Live Animated Comparison GIF Renderer for Visual AntMaze.
 
 Renders side-by-side animated GIFs comparing:
   1. Official `Flat_ant_lewm` (`H=23`, frozen flat `ant_lewm`)
-  2. `ShortHops` (`PAT-006`, 500k-node test-time replay graph on frozen flat `ant_lewm`)
+  2. `ShortHops` (500k-node test-time replay graph on frozen flat `ant_lewm`)
   3. Official `H-JEPA-3` (3-level hierarchical world model & 3-level planner)
   4. `Zoom-JEPA v3` (Ours: offline-stitched, 0-graph test time on frozen flat `ant_lewm`)
 
@@ -607,7 +607,7 @@ def render_antmaze_comparison_gifs(
         policy=pol_flat, process=lewm_proc, eval_trajs_path=eval_trajs, task_indices=task_indices, eval_budget=eval_budget, seed=seed, arm_label="Flat_LeWM"
     )
 
-    # 2) ShortHops PAT-006 (500k nodes on frozen flat `ant_lewm`)
+    # 2) ShortHops (500k nodes on frozen flat `ant_lewm`)
     cache = torch.load(ds_root / f"ant_lewm_s{seed}_latents.pt", map_location="cpu", weights_only=False)
     z_train = cache["z_train"]
     ep_train = np.asarray(cache["ep_train"], dtype=np.int64)

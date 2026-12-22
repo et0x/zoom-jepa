@@ -1,4 +1,4 @@
-"""Track W3 (`H-W3`): Official Visual AntMaze Boss Fight (`Zoom-JEPA v3` vs `H-JEPA-3` & `ShortHops`).
+"""Visual AntMaze Long-Horizon Evaluation (`Zoom-JEPA v3` vs. `H-JEPA-3` & `ShortHops-Adapt`).
 
 Runs 100% inside the official `kevinghst/H-JEPA` stack (`swm/OGBAntMaze-v0`, `mujoco==3.14.0`,
 `GradientSolver`, `expert_grid_d3_n50.pt`, `eval_budget=350`, `seed=42`) with strict 100.0%
@@ -184,7 +184,7 @@ def _latent_diagnostics(
     xy: np.ndarray | None = None,
     device: str = "cuda",
 ) -> dict[str, Any]:
-    """Compute PAT-006 saturation (`d_1 / d_rand`) + physical `(x, y)` k-NN purity (diagnostic ONLY!)."""
+    """Compute ShortHops saturation (`d_1 / d_rand`) + physical `(x, y)` k-NN purity (diagnostic ONLY!)."""
     zf = z.float().numpy()
     same_next = (ep_ids[:-1] == ep_ids[1:]) & (step_ids[1:] == step_ids[:-1] + 1)
     c_src = np.nonzero(same_next)[0]
@@ -509,7 +509,7 @@ def encode_and_cache_antmaze_lewm_multi_seed(
 
 
 class _FastShortHopsAntPlanner:
-    """Exact `PAT-006` Short Hops planner backed by `FastOfflineGraph` (scales cleanly to 2M+ nodes)."""
+    """ShortHops planner backed by `FastOfflineGraph` (scales cleanly to 2M+ nodes)."""
 
     def __init__(
         self,
@@ -1002,7 +1002,7 @@ def execute_antmaze_arm(
     out_root: str | Path,
     on_checkpoint: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
-    """Execute a Track W3 Visual AntMaze SOTA Boss Fight arm with 100% same-data parity."""
+    """Execute a Visual AntMaze evaluation arm with 100% same-data parity."""
     import stable_worldmodel as swm
     from omegaconf import OmegaConf
     from torchvision.transforms import v2 as transforms
