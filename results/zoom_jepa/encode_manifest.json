@@ -1,0 +1,32 @@
+{
+  "pusht": {
+    "env_key": "pusht",
+    "cache_path": "/vol/datasets/lewm_official/pusht_lewm_latents.pt",
+    "cache_mb": 21.66,
+    "n_train_eps": 2000,
+    "n_test_eps": 100,
+    "n_train_blocks": 50174,
+    "n_test_blocks": 2790,
+    "latent_dim": 192,
+    "d1": 4.9876,
+    "d_rand": 19.7777,
+    "sat_ratio": 0.2522,
+    "veto_allowed_pat006": true,
+    "wall_s": 1156.67
+  },
+  "tworoom": {
+    "env_key": "tworoom",
+    "cache_path": "/vol/datasets/lewm_official/tworoom_lewm_latents.pt",
+    "cache_mb": 16.42,
+    "n_train_eps": 2000,
+    "n_test_eps": 100,
+    "n_train_blocks": 38083,
+    "n_test_blocks": 2056,
+    "latent_dim": 192,
+    "d1": 17.1702,
+    "d_rand": 19.5419,
+    "sat_ratio": 0.8786,
+    "veto_allowed_pat006": false,
+    "wall_s": 483.35
+  }
+}

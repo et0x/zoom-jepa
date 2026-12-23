@@ -639,7 +639,7 @@
     <section id="rollouts">
       <h2 class="sec-title">Real Closed-Loop Simulator Rollouts</h2>
       <p class="sec-lead">
-        Side-by-side closed-loop rollouts running on identical frozen single-level LeWM checkpoints (plus official multi-level H-JEPA checkpoints), programmatically verified to match our logged 3-seed evaluation outcomes. Click any animation to expand.
+        Side-by-side closed-loop rollouts running on identical frozen single-level LeWM checkpoints (plus official multi-level H-JEPA checkpoints), programmatically verified against our logged evaluations (AntMaze #10 &amp; FourRoom #16 match 3/3 seeds across all 4 panels; Push-T #3151 &amp; TwoRoom Held-Out #2030 match 3/3 seeds on ShortHops &amp; Zoom with 1 logged Flat seed s42; Cube #46 matches 3/3 on Flat/ShortHops-Adapt/Zoom while H-JEPA-4 failed in 2/3 seeds and renders bit-exact s42). Click any animation to expand.
       </p>
       <div class="gif-grid">
         <div class="media-card">
@@ -703,7 +703,7 @@
     <section id="results">
       <h2 class="sec-title">Hardened 5-Benchmark Scoreboard</h2>
       <p class="sec-lead">
-        All values match <code>paper/verified_facts.json</code> (schema <code>2.4-multiseed-bootstrap</code>). &plusmn; denotes 3-seed Standard Error (SE), and bracketed <code>[lo, hi]</code> intervals report <strong>10,000-resample paired episode/task bootstrap 95% CIs</strong> (seed 2026). Push-T and primary <strong>TwoRoom Held-Out</strong> (<code>split_seed=1337</code>, zero retraining; diagnostic <code>TwoRoom Dev s42</code> shown alongside) compare matched <strong>3-seed vs. 3-seed 4,000-episode</strong> parity (101k / 76k blocks) using our <code>ShortHops (re-impl., k=8 + dg/d1)</code> implementation (external reference: Oved &amp; Wolf, 2026, Tables 4 &amp; 11 report published 3-seed 75-step LeWM means of <strong>73.7%</strong> on Push-T and <strong>85.0%</strong> on TwoRoom under their own protocol and splits). The three H-JEPA suites run <code>ShortHops-Adapt</code> over full offline splits on Cube (402k; H-JEPA's <code>cube_lewm</code> 20-step pickup suite, distinct from LeWM-Cube) &amp; FourRoom (304k) and an episode-capped 500k-node subsample (6,172/25,000 eps, 24.7%) on AntMaze.
+        All values match <code>paper/verified_facts.json</code> (schema <code>2.5-exact-wilcoxon</code>). &plusmn; denotes 3-seed Standard Error (SE), bracketed <code>[lo, hi]</code> intervals report <strong>10,000-resample paired episode/task bootstrap 95% CIs</strong> (seed 2026), and <code>W</code> denotes exact big-integer DP two-sided Wilcoxon signed-rank tests over the full 2<sup>m</sup> tie-aware sign-flip null (zero normal approximation). Push-T and primary <strong>TwoRoom Held-Out</strong> (<code>split_seed=1337</code>, zero retraining; diagnostic <code>TwoRoom Dev s42</code> shown alongside) compare matched <strong>3-seed vs. 3-seed 4,000-episode</strong> parity (101k / 76k blocks) using our <code>ShortHops (re-impl., k=8 + dg/d1)</code> implementation (external reference: Oved &amp; Wolf, 2026, Tables 4 &amp; 11 report published 3-seed 75-step LeWM means of <strong>73.7%</strong> on Push-T and <strong>85.0%</strong> on TwoRoom under their own protocol and splits). The three H-JEPA suites run <code>ShortHops-Adapt</code> over full offline splits on Cube (402k; H-JEPA's <code>cube_lewm</code> 20-step pickup suite, distinct from LeWM-Cube) &amp; FourRoom (304k) and an episode-capped 500k-node subsample (6,172/25,000 eps, 24.7%) on AntMaze.
       </p>
 
       <div class="table-wrap">
@@ -725,7 +725,7 @@
               <td class="num"><strong>61.7 &plusmn; 0.9%</strong> re-impl. (k=8, 4k, 3-seed) <span class="sub-note">[54.0, 69.3] · 57.0% (2k) · 58.0% (k=1)</span></td>
               <td>—</td>
               <td class="num"><span class="best">70.3 &plusmn; 1.5%</span> (4k)<span class="sub-note">[63.7, 76.7] · 67.3% (2k) · RH5: 61.0%</span></td>
-              <td>+54.3 pp [+44.7, +63.7] vs. Flat (<em>p</em>=3.34e-19)<span class="sub-note"><strong>+8.7 pp</strong> [+1.0, +16.3] vs. 3-seed re-impl. 4k (<em>t</em>=0.026, W=0.029, S3=0.023; RH5 +4.0 NS)</span></td>
+              <td>+54.3 pp [+44.7, +63.7] vs. Flat (<em>p</em>=3.34e-19)<span class="sub-note"><strong>+8.7 pp</strong> [+1.0, +16.3] vs. 3-seed re-impl. 4k (<em>t</em>=0.026, W=0.0286, S3=0.023; RH5 +4.0 NS)</span></td>
             </tr>
             <tr class="highlight-row">
               <td><strong>TwoRoom Held-Out</strong><span class="sub-note">s1337 PRIMARY, 4k 3v3<br/>Dev (s42, 4k 3v3):</span></td>
@@ -733,7 +733,7 @@
               <td class="num"><strong>64.3 &plusmn; 1.9%</strong> re-impl. (k=8, 4k, 3-seed)<span class="sub-note">[57.3, 71.3] · Dev 4k: 67.7 &plusmn; 1.8%<br/>2k: 69.0% held-out / 65.0% dev</span></td>
               <td>—</td>
               <td class="num"><span class="best">89.0 &plusmn; 1.2%</span> (4k, 0-retrain)<span class="sub-note">[84.3, 93.3] · Dev 4k: <strong>81.7 &plusmn; 0.9%</strong><br/>2k: 83.3% held-out / 82.0% dev</span></td>
-              <td><strong>+24.7 pp</strong> [+17.3, +32.0] vs. 3-seed 4k (<em>t</em>=2.88e-9, W=7.51e-8, S3=0.014)<span class="sub-note">Dev 4k: <strong>+14.0 pp</strong> [+7.0, +21.0] (<em>t</em>=0.00017, W=0.00050, S3=0.012)</span></td>
+              <td><strong>+24.7 pp</strong> [+17.3, +32.0] vs. 3-seed 4k (<em>t</em>=2.88e-9, W=2.71e-9, S3=0.014)<span class="sub-note">Dev 4k: <strong>+14.0 pp</strong> [+7.0, +21.0] (<em>t</em>=0.00017, W=0.00033, S3=0.012)</span></td>
             </tr>
             <tr>
               <td><strong>Visual AntMaze</strong><span class="sub-note">3-seed, 350 st, RH=2</span></td>
@@ -741,7 +741,7 @@
               <td class="num"><strong>87.3 &plusmn; 3.5%</strong> Adapt (k=1, h4 NV) [81.3, 92.7]<span class="sub-note"><strong>83.3%</strong> (k=8, h4 NV) [76.7, 90.0] · 79.3% TV (24.7% cap)</span></td>
               <td class="num">H-JEPA-3: 67.3 &plusmn; 5.7%<span class="sub-note">[58.7, 75.3] · Pub: 73.3%</span></td>
               <td class="num"><span class="best">86.0 &plusmn; 4.2%</span> (v2) [80.7, 91.3]<span class="sub-note"><strong>84.7 &plusmn; 1.8%</strong> (v3) [77.3, 91.3]</span></td>
-              <td>+18.7 pp [+8.0, +29.3] vs. H-JEPA-3 repro (<em>p</em>=0.00114, W=0.00137)<span class="sub-note">Clean tie vs. k=8 h4 (+2.7 pp [&minus;6.0, +11.3], <em>p</em>=0.569) &amp; k=1 h4</span></td>
+              <td>+18.7 pp [+8.0, +29.3] vs. H-JEPA-3 repro (<em>p</em>=0.00114, W=0.00087)<span class="sub-note">Clean tie vs. k=8 h4 (+2.7 pp [&minus;6.0, +11.3], <em>p</em>=0.569, W=0.623) &amp; k=1 h4</span></td>
             </tr>
             <tr class="highlight-row">
               <td><strong>OGBench-Cube</strong><span class="sub-note">H-JEPA 20-st pickup, bs=1</span></td>
@@ -749,7 +749,7 @@
               <td class="num"><strong>53.3 &plusmn; 4.1%</strong> Adapt (k=8 NV, RH2) [44.0, 62.0]<span class="sub-note"><strong>62.7%</strong> (RH1) [53.3, 71.3] · 18.0% (h5/m2: 2.2% wp, flat) · <span class="bad">5.3%</span> TV</span></td>
               <td class="num">H-JEPA-4: 54.0% (RH2)<span class="sub-note">31.3% (RH1) &middot; Pub: 62.7%</span></td>
               <td class="num"><span class="best">73.3 &plusmn; 2.7%</span> (RH2) [66.0, 80.7]<span class="sub-note"><span class="best">80.0 &plusmn; 3.1%</span> (RH1) [73.3, 86.0]</span></td>
-              <td>Adapt k=8 &gt;2&times; Flat; Zoom adds <strong>+20.0 pp</strong> [+9.3, +30.0] RH2 (<em>p</em>=0.00044, W=0.00103)<span class="sub-note">&amp; <strong>+17.3 pp</strong> [+8.7, +26.0] RH1 (<em>p</em>=0.00033, W=0.00076, sign 0.00028, 1.35&times; faster)</span></td>
+              <td>Adapt k=8 &gt;2&times; Flat; Zoom adds <strong>+20.0 pp</strong> [+9.3, +30.0] RH2 (<em>p</em>=0.00044, W=0.00069)<span class="sub-note">&amp; <strong>+17.3 pp</strong> [+8.7, +26.0] RH1 (<em>p</em>=0.00033, W=0.00040, sign 0.00028, 1.35&times; faster)</span></td>
             </tr>
             <tr class="highlight-row">
               <td><strong>FourRoom Distractors</strong><span class="sub-note">3-seed, 210 st, d1</span></td>
@@ -757,7 +757,7 @@
               <td class="num"><strong>100.0 &plusmn; 0.0%</strong> Adapt (k=8, h5 TV, 84.3 st)<span class="sub-note">[100.0, 100.0] · 98.7% (k=1, h4 TV) · 96.0% NV (304k)</span></td>
               <td class="num">H-JEPA-3: 95.3% / 96.0%<span class="sub-note">HWM-3: 97.3% / 99.3%</span></td>
               <td class="num"><span class="best">100.0 &plusmn; 0.0%</span> (QM) [100.0, 100.0]<span class="sub-note"><strong>98.7 &plusmn; 0.7%</strong> (L2) [96.7, 100.0]</span></td>
-              <td><strong>150/150</strong>; +4.7 pp [+2.0, +8.0] &amp; &minus;46.4 st vs. H-JEPA-3 (W=0.00815)<span class="sub-note">Ceiling tie [0.0, 0.0] vs. k=8 TV (+42.6 st, 0 graph)</span></td>
+              <td><strong>150/150</strong>; +4.7 pp [+2.0, +8.0] &amp; &minus;46.4 st vs. H-JEPA-3 (W=0.0156)<span class="sub-note">Ceiling tie [0.0, 0.0] vs. k=8 TV (+42.6 st, 0 graph)</span></td>
             </tr>
           </tbody>
         </table>
@@ -786,7 +786,7 @@
             <span class="badge-inline badge-neg">90.7% False GD Vetoes (H=2 Cube)</span>
           </p>
           <p>
-            <strong>Geodesic scale compression &amp; primary held-out TwoRoom:</strong> Denser TwoRoom Dev (<code>s42</code>) data shrank <em>d<sub>&theta;</sub></em>'s random-pair diameter (6.12 &rarr; 4.28), causing inverted data scaling (33.0% on 100% data &lt; 69.0% on 25%) until calibrating thresholds to 0.55&thinsp;d&#772;<sub>&theta;,rand</sub> vaulted the exact same checkpoint <strong>33.0% &rarr; 83.0%</strong>. Promoting our strictly disjoint 100-episode <strong>TwoRoom Held-Out</strong> split (<code>split_seed=1337</code>, zero retraining) to primary benchmark confirms <strong>89.0 &plusmn; 1.2%</strong> [84.3, 93.3] vs. 3-seed <code>ShortHops (re-impl., k=8, 4k)</code> <strong>64.3 &plusmn; 1.9%</strong> [57.3, 71.3] (+24.7 pp [+17.3, +32.0], <em>p</em>=2.88e-9, W <em>p</em>=7.51e-8) and 31.0% Flat (2k: 83.3% vs. 69.0%, <em>p</em>=0.00432).
+            <strong>Geodesic scale compression &amp; primary held-out TwoRoom:</strong> Denser TwoRoom Dev (<code>s42</code>) data shrank <em>d<sub>&theta;</sub></em>'s random-pair diameter (6.12 &rarr; 4.28), causing inverted data scaling (33.0% on 100% data &lt; 69.0% on 25%) until calibrating thresholds to 0.55&thinsp;d&#772;<sub>&theta;,rand</sub> vaulted the exact same checkpoint <strong>33.0% &rarr; 83.0%</strong>. Promoting our strictly disjoint 100-episode <strong>TwoRoom Held-Out</strong> split (<code>split_seed=1337</code>, zero retraining) to primary benchmark confirms <strong>89.0 &plusmn; 1.2%</strong> [84.3, 93.3] vs. 3-seed <code>ShortHops (re-impl., k=8, 4k)</code> <strong>64.3 &plusmn; 1.9%</strong> [57.3, 71.3] (+24.7 pp [+17.3, +32.0], <em>p</em>=2.88e-9, W <em>p</em>=2.71e-9) and 31.0% Flat (2k: 83.3% vs. 69.0%, <em>p</em>=0.00432).
           </p>
           <p>
             <strong>3-Way ShortHops / ShortHops-Adapt Veto &amp; k=8 Audit:</strong> Upgrading <code>ShortHops-Adapt</code> to k=8 attachment + d<sub>g</sub>/d<sub>1</sub> charging more than doubled Flat Cube planning (23.3% &rarr; 53.3% at RH=2; 26.7% &rarr; 62.7% at RH=1), lifted matched AntMaze (hop=4) to 83.3%, and raised FourRoom True Veto to 100.0% (84.3 st). On 20-step Cube goals, the published h=5, m=2 trigger fires waypoints on only 2.2% (10/450) of steps and reduces to direct H=4 flat planning (18.0%), while under our unregularized 2-step (H=2, <code>action_cost_weight=0</code>) 3D Cube <code>GradientSolver</code> setup, AdamW exploits predictor blind spots (90.7% false vetoes, collapsing Cube True Veto to 5.3%; contrast Table 7 of Oved &amp; Wolf, 2026, where their hop planner works cleanly with H-JEPA's <code>GradientSolver</code> on Push-T at 56.0% vs. 42.7% flat).
@@ -877,7 +877,7 @@
             <img src="figures/fig6_qualitative_rollouts.png" alt="Figure 6: Qualitative Rollouts" loading="lazy" data-zoom />
           </div>
           <div class="fig-caption">
-            Initial state, target goal image, Flat LeWM final frame, and Zoom-JEPA final frame across Push-T Ep #3151 (4k, 47 steps), Visual AntMaze Task #10 (195 steps vs. Flat 8.5 m), OGBench-Cube Task #46 (14 steps), and FourRoom Distractors Task #16 (127 steps) — each programmatically verified to match logged 3-seed evaluations.
+            Initial state, target goal image, Flat LeWM final frame, and Zoom-JEPA final frame across Push-T Ep #3151 (4k, 47 steps), Visual AntMaze Task #10 (195 steps vs. Flat 8.5 m), OGBench-Cube Task #46 (14 steps), and FourRoom Distractors Task #16 (127 steps) — programmatically matched to logged evaluations (AntMaze #10 &amp; FourRoom #16 match 3/3 seeds across all 4 panels; Push-T #3151 &amp; TwoRoom Held-Out #2030 match 3/3 seeds on ShortHops &amp; Zoom with 1 logged Flat seed s42; Cube #46 matches 3/3 on Flat/ShortHops-Adapt/Zoom while H-JEPA-4 failed 2/3 and renders s42).
           </div>
         </article>
       </div>

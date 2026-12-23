@@ -1,0 +1,105 @@
+{
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "h5_meta": {
+    "keys": [
+      "action",
+      "control",
+      "ep_idx",
+      "ep_len",
+      "ep_offset",
+      "id",
+      "observation",
+      "pixels",
+      "prev_qpos",
+      "prev_qvel",
+      "privileged_block_0_pos",
+      "privileged_block_0_quat",
+      "privileged_block_0_yaw",
+      "privileged_target_block",
+      "privileged_target_block_pos",
+      "privileged_target_block_yaw",
+      "privileged_target_task",
+      "proprio_effector_pos",
+      "proprio_effector_yaw",
+      "proprio_gripper_contact",
+      "proprio_gripper_opening",
+      "proprio_gripper_vel",
+      "proprio_joint_pos",
+      "proprio_joint_vel",
+      "qpos",
+      "qvel",
+      "render_time",
+      "reward",
+      "step_idx",
+      "success",
+      "target",
+      "terminated",
+      "time",
+      "truncated"
+    ],
+    "pixels_shape": [
+      2010000,
+      224,
+      224,
+      3
+    ],
+    "num_episodes": 10000,
+    "ep_len_min_med_max": [
+      201,
+      201,
+      201
+    ]
+  },
+  "n_train_eps": 9800,
+  "n_train_blocks": 401800,
+  "n_val_eps": 200,
+  "n_val_blocks": 8200,
+  "download_s": 209.24,
+  "extract_s": 229.21,
+  "wall_s": 1092.69,
+  "per_seed": {
+    "42": {
+      "cache_mb": 164.21,
+      "diag_cube_lewm_l1": {
+        "dim": 192,
+        "d1": 4.4118,
+        "d_rand": 19.9154,
+        "sat_ratio": 0.2215,
+        "veto_allowed_pat006": true,
+        "knn_cube_xyz_median_m": 0.0073,
+        "knn_cube_xyz_p90_m": 0.0483,
+        "rand_cube_xyz_median_m": 0.2424
+      }
+    },
+    "43": {
+      "cache_mb": 164.21,
+      "diag_cube_lewm_l1": {
+        "dim": 192,
+        "d1": 4.4243,
+        "d_rand": 19.9327,
+        "sat_ratio": 0.222,
+        "veto_allowed_pat006": true,
+        "knn_cube_xyz_median_m": 0.0072,
+        "knn_cube_xyz_p90_m": 0.0507,
+        "rand_cube_xyz_median_m": 0.2424
+      }
+    },
+    "44": {
+      "cache_mb": 164.21,
+      "diag_cube_lewm_l1": {
+        "dim": 192,
+        "d1": 4.7411,
+        "d_rand": 19.8847,
+        "sat_ratio": 0.2384,
+        "veto_allowed_pat006": true,
+        "knn_cube_xyz_median_m": 0.0074,
+        "knn_cube_xyz_p90_m": 0.0476,
+        "rand_cube_xyz_median_m": 0.2424
+      }
+    }
+  }
+}

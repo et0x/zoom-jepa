@@ -1,0 +1,31 @@
+{
+  "seed": 42,
+  "n_train_eps": 25000,
+  "n_train_blocks": 2025000,
+  "n_val_eps": 1250,
+  "n_val_blocks": 101250,
+  "copy_nvme_s": 17.03,
+  "wall_s": 1359.63,
+  "lewm_cache_mb": 1668.04,
+  "hj3_cache_mb": 1668.04,
+  "diag_ant_lewm_l1": {
+    "dim": 384,
+    "d1": 12.9011,
+    "d_rand": 27.0554,
+    "sat_ratio": 0.4768,
+    "veto_allowed_pat006": true,
+    "knn_xy_median_m": 0.137,
+    "knn_xy_p90_m": 0.295,
+    "rand_xy_median_m": 9.32
+  },
+  "diag_ant_hjepa_l3": {
+    "dim": 384,
+    "d1": 1.8304,
+    "d_rand": 26.8563,
+    "sat_ratio": 0.0682,
+    "veto_allowed_pat006": true,
+    "knn_xy_median_m": 0.226,
+    "knn_xy_p90_m": 0.468,
+    "rand_xy_median_m": 9.32
+  }
+}

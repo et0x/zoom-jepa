@@ -20,7 +20,7 @@ DESIGN PRINCIPLES (Zhuang Liu Lab Figure Guide):
   terracotta, #8c96a0 slate, #1b76d2 blue; WorldBench red-yellow-green heatmap &
   soft colored background blocks).
 - Strict data integrity: all 48 verified metrics programmatically read from raw
-  results/**/summary.json & asserted <= 0.02 pp against paper/verified_facts.json (v2.4-multiseed-bootstrap).
+  results/**/summary.json & asserted <= 0.02 pp against paper/verified_facts.json (v2.5-exact-wilcoxon).
 """
 
 from __future__ import annotations
@@ -194,7 +194,7 @@ def _assert_close(name: str, a: float, b: float, tol: float = 0.02) -> None:
 
 
 def load_all_metrics() -> dict[str, Any]:
-    """Load 100% of metrics programmatically from raw summary JSONs and verified_facts.json (v2.4-multiseed-bootstrap)."""
+    """Load 100% of metrics programmatically from raw summary JSONs and verified_facts.json (v2.5-exact-wilcoxon)."""
     vf = _load_json(VERIFIED_FACTS_PATH)
 
     pt_v1 = _load_json(RESULTS_DIR / "zoom_jepa/zoom_jepa_pusht_v1/summary.json")
@@ -381,7 +381,7 @@ def load_all_metrics() -> dict[str, Any]:
     fourroom["flat_qm_vs_l2_p"] = _t50_p(fourroom["flat_qm"], fourroom["flat_l2"])
     fourroom["flow_vs_mse_p"] = _t50_p(fourroom["zoom_qm"], fourroom["zoom_mse"])
 
-    # Core 20-metric verification against paper/verified_facts.json (v2.4-multiseed-bootstrap; 48 total assertions below)
+    # Core 20-metric verification against paper/verified_facts.json (v2.5-exact-wilcoxon; 48 total assertions below)
     m_tbl = {row["key"]: row for row in vf["summary_tables"]["master_five_benchmark_table"]}
     _assert_close("pusht.zoom", pusht["zoom_u_h75_mean"], m_tbl["pusht"]["zoom_primary_mean"])
     _assert_close("pusht.sh_true", pusht["sh_trueveto_h75"], m_tbl["pusht"]["shorthops_true_exact_veto_mean"])
@@ -406,8 +406,8 @@ def load_all_metrics() -> dict[str, Any]:
     tr_f_row = vf["summary_tables"]["flow_vs_mse_ablation_table"][1]
     _assert_close("tworoom.flow_mse_p", tworoom["flow_vs_mse_p"], tr_f_row["p_value"], tol=1e-4)
 
-    # Verbatim k=8 & 4,000-episode multi-seed parity assertions against paper/verified_facts.json (v2.4-multiseed-bootstrap)
-    assert vf["meta"]["schema_version"] == "2.4-multiseed-bootstrap", f"Unexpected schema: {vf['meta']['schema_version']}"
+    # Verbatim k=8 & 4,000-episode multi-seed parity assertions against paper/verified_facts.json (v2.5-exact-wilcoxon)
+    assert vf["meta"]["schema_version"] == "2.5-exact-wilcoxon", f"Unexpected schema: {vf['meta']['schema_version']}"
     p_rows = vf["summary_tables"]["k8_and_4k_parity_table"]["rows"]
     def _find_p_row(arm_name: str, bench_substr: str = "") -> dict[str, Any]:
         return next(r for r in p_rows if r["arm"] == arm_name and bench_substr in r["benchmark"])
@@ -446,7 +446,7 @@ def load_all_metrics() -> dict[str, Any]:
                   vf["summary_tables"]["cube_replan_parity_table"]["ShortHops_Adapt_k8_NoVeto"]["RH1"]["mean"])
     _assert_close("optA.antmaze_k8_h4_noveto", antmaze["sh_k8_h4_noveto"]["mean"],
                   vf["benchmarks"]["antmaze"]["arms"]["ShortHops_Adapt_k8_h4m2_1PassNoVeto"]["mean_success_pct"])
-    print("[audit] ALL 48 key metrics verified against paper/verified_facts.json v2.4-multiseed-bootstrap (max diff <= 0.02 pp)!")
+    print("[audit] ALL 48 key metrics verified against paper/verified_facts.json v2.5-exact-wilcoxon (max diff <= 0.02 pp)!")
 
     return {
         "pusht": pusht,
