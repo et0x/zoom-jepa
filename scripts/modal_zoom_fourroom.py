@@ -93,7 +93,7 @@ vol = modal.Volume.from_name(VOLUME_NAME, create_if_missing=True)
 
 
 def _build_fourroom_image() -> modal.Image:
-    # Bit-identical layer recipe to `modal_zoom_cube.py` so Modal hits 100% image cache!
+    # Share the image layers used in `modal_zoom_cube.py`.
     img = (
         modal.Image.debian_slim(python_version="3.11")
         .apt_install(
@@ -267,7 +267,7 @@ def stage_fourroom_official_remote(seeds: list[int] | None = None) -> dict[str, 
 
 @app.function(gpu="A100-40GB", cpu=8, memory=65536, image=image, volumes={VOLUME_MOUNT: vol}, timeout=3600)
 def encode_fourroom_all_seeds_remote(seeds: list[int] | None = None) -> dict[str, Any]:
-    """Single-pass NVMe encoding of 100% `fourroom_tp35_d1.h5` (+ val) through ALL 3 `fourroom_lewm` seeds."""
+    """Single-pass NVMe encoding of `fourroom_tp35_d1.h5` (+ val) through ALL 3 `fourroom_lewm` seeds."""
     _prep_remote()
     vol.reload()
     from zoom_jepa.fourroom_runner import encode_fourroom_multi_seed

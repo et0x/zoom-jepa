@@ -1,10 +1,6 @@
-"""3D Robotic Manipulation Evaluation (`OGBench-Cube`).
+"""Evaluate 20-step single-cube pickup goals with a 30-step budget.
 
-Runs 100% inside the official `kevinghst/H-JEPA` stack (`swm/OGBCube-v0`, `mujoco==3.14.0`,
-`ogbench==1.2.1`, `GradientSolver` with exact `batch_size=1`, `goal_offset_20_pickup_val.pt`,
-`eval_budget=30`, `goal_offset_steps=20`) with strict 100.0% same-data parity
-(`quentinll/lewm-cube` `cube_single_expert.h5`: episodes `0..9799` train, `9800..9999` val).
-"""
+The first 9,800 episodes are used for training and the last 200 for validation."""
 
 from __future__ import annotations
 
@@ -94,8 +90,8 @@ def download_and_encode_cube_multi_seed(
     gpu_batch: int = 512,
     device: str = "cuda",
 ) -> dict[str, Any]:
-    """Stream `quentinll/lewm-cube` straight to local NVMe `/tmp`, split bit-exact `(0..9799 / 9800..9999)`,
-    and encode 100% of ALL train & val episodes through `cube_lewm` seeds `42, 43, 44` in ONE pass!
+    """Stream `quentinll/lewm-cube` straight to local NVMe `/tmp`, split reproducible `(0..9799 / 9800..9999)`,
+    and encode train and validation episodes for each Cube checkpoint.
     """
     from huggingface_hub import hf_hub_download
 
@@ -234,7 +230,7 @@ def download_and_encode_cube_multi_seed(
             "ep_len_min_med_max": [int(ep_lens_all.min()), int(np.median(ep_lens_all)), int(ep_lens_all.max())],
         }
         print(f"[cube-encode] HDF5 schema: {h5_meta}", flush=True)
-        # Bit-exact official `scripts/data/split_cube.py`: first 9,800 train, remaining 200 val!
+        # Use the split from `scripts/data/split_cube.py`: first 9,800 train, remaining 200 val
         n_train_eps = min(9800, n_total_eps - 200)
         tr = _encode_range(f, 0, n_train_eps, "train")
         va = _encode_range(f, n_train_eps, n_total_eps, "val")
@@ -467,7 +463,7 @@ class CubeSubgoalSolver(AntMazeSubgoalSolver):
                     self.telemetry["veto_count"] += 1
                 if (
                     dep > 0
-                    and getattr(pl, "veto_mode", "") == "exact_cost"
+                    and getattr(pl, "veto_mode", "") in ("exact_cost", "legacy_no_veto")
                     and getattr(getattr(pl, "graph", None), "veto_allowed", False)
                     and getattr(pl, "_z_goal", None) is not None
                 ):
@@ -510,7 +506,9 @@ class CubeSubgoalSolver(AntMazeSubgoalSolver):
                     c_val = float(direct_costs[i].item()) if torch.is_tensor(direct_costs[i]) else float(direct_costs[i])
                     self.telemetry["direct_costs"].append(c_val)
                     self.telemetry["direct_cost_thresh"] = thresh
-                    if c_val <= thresh:
+                    # The archived runs spent a solve on the direct goal but
+                    # never selected it. Keep the extra call for the RNG sequence.
+                    if self.planners[i].veto_mode == "exact_cost" and c_val <= thresh:
                         accepted.add(i)
                         self.telemetry["veto_count"] += 1
             if len(accepted) == len(exact_veto_rows):
@@ -532,7 +530,7 @@ class CubeSubgoalSolver(AntMazeSubgoalSolver):
                 eval_budget=eval_budget,
             )
 
-        # Optional choke-point extra zoom (`PAT-013` / `ANTI-010`) via `ZoomJEPAPlanner.refine_if_difficult`!
+        # Optional choke-point extra zoom (`PAT-013` / `ANTI-010`) via `ZoomJEPAPlanner.refine_if_difficult`
         if self.enable_choke_zoom and "predictions" in res:
             pred_emb = res["predictions"].get("predicted_embed_0")  # [B, H+1, D]
             if torch.is_tensor(pred_emb) and pred_emb.shape[1] >= 2:
@@ -575,7 +573,7 @@ def execute_cube_arm(
     out_root: str | Path,
     on_checkpoint: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
-    """Execute an `OGBench-Cube` evaluation arm with 100% same-data parity & exact `batch_size=1`."""
+    """Evaluate one Cube configuration at batch size one."""
     import stable_worldmodel as swm
     from omegaconf import OmegaConf
     from torchvision.transforms import v2 as transforms
@@ -680,7 +678,7 @@ def execute_cube_arm(
         )
 
     elif arm == "H_JEPA_L4_official_verbatim":
-        # 100.0% untouched official `h_jepa/planning_eval.py` path (`chunk_size=1, batch_size=1`, verbatim `cube_l4.yaml`!)
+        # Upstream `h_jepa/planning_eval.py` path (`chunk_size=1, batch_size=1`, verbatim `cube_l4.yaml`!)
         import planning_eval  # type: ignore
 
         ck_path = ck_root / f"cube/cube_hjepa_l4/seed{seed}/cube_hjepa_l4_object.ckpt"
@@ -704,7 +702,7 @@ def execute_cube_arm(
 
     # ------------------------------------------------------------------
     # ARMS 4–6: `ShortHops_PAT006`, `ZoomJEPA_v2_H2_RH2`, `ZoomJEPA_v2_Adaptive_RH1`
-    #           on frozen flat `cube_lewm` (100% same 9,800 training episodes!)
+    #           on frozen flat `cube_lewm` (9,800 training episodes)
     # ------------------------------------------------------------------
     else:
         ck_dir = ck_root / f"cube/cube_lewm/seed{seed}"
@@ -754,7 +752,7 @@ def execute_cube_arm(
             charge_goal_dist = bool(arm_spec.get("charge_goal_dist", True))
             print(
                 f"[{run_id}] Building directed ShortHops FastOfflineGraph on {len(z_train)} nodes "
-                f"(100% of 9,800 eps, hop={hop_h}, m={margin_m}, attach_k={attach_k}, veto={veto_mode})...",
+                f"(hop={hop_h}, m={margin_m}, attach_k={attach_k}, veto={veto_mode})...",
                 flush=True,
             )
             graph = FastOfflineGraph(
@@ -789,7 +787,7 @@ def execute_cube_arm(
             from zoom_jepa.fourroom_runner import QuasimetricLocalCostModel
             from zoom_jepa.models import DeterministicMSEMidpoint
 
-            # Pure neural graph-free `Zoom-JEPA v2` — shared per-seed weights cache!
+            # Pure neural graph-free `Zoom-JEPA v2` — shared per-seed weights cache
             shared_weights = Path(out_root) / f"cube_zoom_v2_weights_s{seed}.pt"
             mse_weights = Path(out_root) / f"cube_zoom_v2_mse_s{seed}.pt"
             qm_steps = int(arm_spec.get("qm_steps", 8000))

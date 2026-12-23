@@ -278,7 +278,7 @@ def stage_cube_official_remote(seeds: list[int] | None = None) -> dict[str, Any]
     timeout=7200,
 )
 def encode_cube_all_seeds_remote(seeds: list[int] | None = None) -> dict[str, Any]:
-    """Stream 46 GB `quentinll/lewm-cube` to 200 GB NVMe `/tmp`, split bit-exact, & encode ALL 3 seeds in 1 pass."""
+    """Stream 46 GB `quentinll/lewm-cube` to 200 GB NVMe `/tmp`, split reproducible, & encode ALL 3 seeds in 1 pass."""
     _prep_remote()
     vol.reload()
     from zoom_jepa.cube_runner import download_and_encode_cube_multi_seed

@@ -45,7 +45,7 @@ def _to_rgb_uint8(arr: Any) -> np.ndarray:
             a = np.clip(a, 0, 255).astype(np.uint8)
     if a.shape[0] != 224 or a.shape[1] != 224:
         a = np.asarray(Image.fromarray(a).resize((224, 224), Image.Resampling.BILINEAR))
-    # CRITICAL: `.copy()` so in-place observation buffer updates inside swm.World never overwrite prior frames!
+    # CRITICAL: `.copy()` so in-place observation buffer updates inside swm.World never overwrite prior frames
     return np.ascontiguousarray(a, dtype=np.uint8).copy()
 
 
@@ -232,7 +232,7 @@ def _compose_side_by_side_gif(
     step_indices = list(range(0, max_len, stride))
     if step_indices[-1] != max_len - 1:
         step_indices.append(max_len - 1)
-    # Hold the final frame for ~1.5s so viewers can inspect the final outcome clearly!
+    # Hold the final frame for ~1.5s so viewers can inspect the final outcome clearly
     frame_schedule = step_indices + [max_len - 1] * int(fps * 1.5)
 
     gif_frames: list[np.ndarray] = []

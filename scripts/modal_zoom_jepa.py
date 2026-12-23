@@ -241,7 +241,7 @@ def stage_lewm_official_remote(envs: list[str]) -> dict[str, Any]:
         # 2. Download & decompress official HDF5 dataset onto /vol/datasets/lewm_official/
         h5_dst = ds_root / spec["h5_name"]
         if not h5_dst.exists() or h5_dst.stat().st_size < 1_000_000:
-            # Reuse existing tworoom.h5 on /vol if available & identical? Always pull official for 100% parity!
+            # Download the upstream TwoRoom data.
             tmp_dir = Path("/tmp/lewm_stage")
             tmp_dir.mkdir(parents=True, exist_ok=True)
             print(f"[stage:{env_key}] downloading {spec['dataset_repo']}/{spec['dataset_file']}...", flush=True)
@@ -293,7 +293,7 @@ def stage_lewm_official_remote(envs: list[str]) -> dict[str, Any]:
             env_info["ep_len_min_med_max"] = [int(ep_lens.min()), int(np.median(ep_lens)), int(ep_lens.max())]
             env_info["n_eps_ge_85"] = int((ep_lens >= 85).sum())
 
-        # 4. Smoke-test `stable_worldmodel` simulator + `LeWM` class instantiation + inspect APIs!
+        # 4. Smoke-test `stable_worldmodel` simulator + `LeWM` class instantiation + inspect APIs
         try:
             import inspect
             import stable_worldmodel as swm

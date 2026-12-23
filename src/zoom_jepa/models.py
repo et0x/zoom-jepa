@@ -141,7 +141,7 @@ class QuasimetricStepDistance(nn.Module):
     def distance_from_encoded(self, u: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
         diff = F.relu(u - v)  # [..., K_q, G_q]
         if self.rev_leak > 0.0:
-            # Exact subadditive asymmetric norm (ReLU(x) + eps*ReLU(-x)): exact triangle inequality + zero dead-ReLU!
+            # Exact subadditive asymmetric norm (ReLU(x) + eps*ReLU(-x)): exact triangle inequality + zero dead-ReLU
             diff = diff + self.rev_leak * F.relu(v - u)
         d_max = diff.max(dim=-1).values
         d_mean = diff.mean(dim=-1)
@@ -423,13 +423,13 @@ def train_quasimetric_distance(
 
         d_ab = model(z_dev[idx_a], z_dev[idx_b])
         err = d_ab - delta.float()
-        # Asymmetric expectile: penalize overestimation strongly (upper bound!), allow true shortcuts!
+        # Asymmetric expectile: penalize overestimation strongly (upper bound!), allow true shortcuts
         asym_w = torch.where(err > 0.0, torch.full_like(err, 0.80), torch.full_like(err, 0.20))
         l_multi = (asym_w * F.smooth_l1_loss(d_ab, delta.float(), reduction="none", beta=1.0)).mean()
 
         # 3. Cross-episode random-pair + reverse-pair push-apart (QRL concave potential):
         #    Pushes unreachable/irreversible pairs UP toward d_cap while 1-step upper bounds +
-        #    exact triangle inequality clamp every realizable (including reversible) path to shortest hops!
+        #    exact triangle inequality clamp every realizable (including reversible) path to shortest hops
         half_b = batch_size // 2
         r_a = torch.randint(0, N, (half_b,), device=dev, generator=g)
         r_b = torch.randint(0, N, (half_b,), device=dev, generator=g)

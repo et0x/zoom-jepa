@@ -4,9 +4,9 @@ Reads all raw experiment summaries in results/ and architecture modules in src/z
 to produce a single authoritative JSON of verified metrics, including:
   - 3-seed means, standard errors, pooled counts, pure eval wall times, and step counts across all 5 benchmarks;
   - Matched 3-seed vs. 3-seed 4,000-episode Push-T and TwoRoom (Held-Out split_seed=1337 & Dev split_seed=42) parity;
-  - Exact tie-aware big-integer DP Wilcoxon signed-rank p-values over the full 2^m sign-flip null (zero normal approx);
+  - Exact Wilcoxon signed-rank tests with midranks for ties.
   - Deterministic 10,000-resample episode/task-level bootstrap 95% CIs (np.random.default_rng(2026));
-  - Exact unrounded 3-seed Welch t-tests against published baselines and programmatic logged-outcome parity for rollout GIFs.
+  - Approximate Welch comparisons with rounded published summaries and outcome checks for rollout examples.
 """
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ def mean_se(vals: list[float]) -> tuple[float, float, float]:
 
 
 def welch_from_summary(m1: float, se1: float, n1: int, m2: float, se2: float, n2: int) -> dict[str, Any]:
-    """Exact two-sided Welch's t-test computed from unrounded mean & SE."""
+    """Two-sided Welch test using summary statistics. Published inputs are rounded."""
     v1 = se1 ** 2
     v2 = se2 ** 2
     se_diff = math.sqrt(v1 + v2)
@@ -82,7 +82,7 @@ def exact_wilcoxon_signed_rank(diff_int: np.ndarray | list[int]) -> tuple[float,
 
     Computes the exact tie-aware sign-flip null distribution over all 2^m sign assignments
     on nonzero integer-scaled paired differences (r2 = rint(2 * rankdata(|nz|, 'average'))),
-    with ZERO asymptotic normal approximation even when nonzero differences have ties.
+    using doubled ranks so all sums are integers.
     """
     nz = np.asarray(diff_int, dtype=np.int64)
     nz = nz[nz != 0]
@@ -1024,11 +1024,11 @@ def main() -> None:
             "HWM_3": {"mean_pct": 99.3, "se_pct": 0.7, "n_seeds": 3},
         },
         "pusht_shorthops_ref_note": (
-            "Oved & Wolf (2026, arXiv:2612.11606, Sec. 6 Table 4 & App. G Table 11) evaluated ShortHops on ~4k Push-T & TwoRoom "
-            "episodes across 3 world-model seeds (released checkpoint + 2 retrained 10-epoch seeds): LeWM Push-T h75 73.7% "
+            "Oved & Wolf (2026, Tables 4 and 11) build graphs from 4,000 training episodes per environment and evaluate "
+            "100 tasks per world-model seed (one released checkpoint and two retrained models). Push-T h75 73.7% "
             "(released ckpt alone 68%, retrained 75%/78%; direct 18.3%); LeWM TwoRoom h75 85.0% (released ckpt alone 83%, "
-            "retrained 85%/87%; direct 41.0%). Our matched 4,000-episode parity sweep evaluates both 3-seed ShortHops (re-impl., k=8) "
-            "and 3-seed Zoom-JEPA v2 on identical released frozen LeWM checkpoints and identical disjoint n=100 held-out splits."
+            "retrained 85%/87%, direct 41.0%). Our 4,000-episode experiments use three planner seeds per method "
+            "on a single released LeWM checkpoint per environment. The published evaluation splits differ from ours."
         ),
         "shorthops_published_arxiv_2612_11606": {
             "source_verified": "Live primary-source audit of arXiv:2612.11606v1 (19 pp.)",
@@ -1216,7 +1216,7 @@ def main() -> None:
     }
     pusht_diagnostic_audit_arms = {
         "ShortHops_ProxyVeto_DIAGNOSTIC_BUG": {
-            "role": "proxy_veto_bug_audit_DO_NOT_USE_IN_MAIN_TABLES",
+            "role": "proxy_veto_diagnostic",
             "veto_mode": "l2_proxy",
             "horizons": {h: summarize_swm_horizon_entry(pt_v1["results_100pct"]["ShortHops_PAT006"][h]) for h in ("h25", "h50", "h75")},
         },
@@ -1542,7 +1542,7 @@ def main() -> None:
         "ZoomJEPA_v2_Unified_3seed": tr_uni,
         "ZoomJEPA_v2_4k_3seed": tr_zm_4k,
         "ZoomJEPA_v2_Stack_ZeroRetrain_s42": {
-            "role": "zero_retraining_calibration_proof",
+            "role": "calibration_with_saved_weights",
             "rev_leak": 0.0,
             "use_persistent_stack": True,
             "seeds": [42],
@@ -1689,10 +1689,10 @@ def main() -> None:
     am_v3, ep_am_v3, am_v3_exact = summarize_h_jepa_arm(am_dir, "antmaze_zoom_v3_on_lewm", role="main_variant", receding_horizon=2, local_horizon=4, gd_batch_size=5, notes="Offline-stitched Zoom-JEPA v3 (graph discarded before test time); cuts SE 4.16->1.76 and speeds up eval 20%.")
     am_mse, ep_am_mse, _ = summarize_h_jepa_arm(am_dir, "antmaze_zoom_v2_mse", role="flow_vs_mse_ablation", receding_horizon=2, local_horizon=4, gd_batch_size=10)
     am_qm, ep_am_qm, _ = summarize_h_jepa_arm(am_dir, "antmaze_zoom_v2_qmcost", role="qmcost_regime_ablation", receding_horizon=2, local_horizon=4, gd_batch_size=10, notes="Zero-retraining QM-Cost negative control on distractor-free 3D locomotion.")
-    am_sh_pr, ep_am_sh_pr, _ = summarize_h_jepa_arm(am_dir, "antmaze_shorthops_pat006_on_lewm", role="proxy_veto_bug_audit_DO_NOT_USE_IN_MAIN_TABLES", receding_horizon=2, local_horizon=4, gd_batch_size=5, notes="Proxy L2 veto bug handicapped ShortHops (17.9-20.9% false direct vetoes).")
+    am_sh_pr, ep_am_sh_pr, _ = summarize_h_jepa_arm(am_dir, "antmaze_shorthops_pat006_on_lewm", role="proxy_veto_diagnostic", receding_horizon=2, local_horizon=4, gd_batch_size=5, notes="The proxy selected direct plans on 17.9-20.9% of opportunities.")
     am_sh_nv_sp, ep_am_sh_nv_sp, _ = summarize_h_jepa_arm(am_dir, "antmaze_shorthops_noveto", seeds=(42,), role="veto_audit_singlepass_noveto", receding_horizon=2, local_horizon=4, gd_batch_size=10, notes="True single-pass NoVeto ShortHops (883.0 s wall — faster than Zoom-JEPA v3 1,051 s).")
     am_l3z, ep_am_l3z, _ = summarize_h_jepa_arm(am_dir, "antmaze_hjepa_l3_plus_zoom_v3", seeds=(42,), role="upper_latent_diagnostic", receding_horizon=2, local_horizon=4, gd_batch_size=5)
-    am_verb50, ep_am_verb50, _ = summarize_h_jepa_arm(am_dir, "antmaze_hjepa_l3_official_bs1", seeds=(42,), role="verbatim_repro_audit", receding_horizon=2, local_horizon=4, gd_batch_size=1, solves_per_ep_fallback=35.0, notes="100% untouched official H-JEPA planning_eval.py (bs=1, chunk=1) on all 50 tasks.")
+    am_verb50, ep_am_verb50, _ = summarize_h_jepa_arm(am_dir, "antmaze_hjepa_l3_official_bs1", seeds=(42,), role="verbatim_repro_audit", receding_horizon=2, local_horizon=4, gd_batch_size=1, solves_per_ep_fallback=35.0, notes="Upstream H-JEPA planning_eval.py (bs=1, chunk=1) on all 50 tasks.")
     am_verb13_raw = load_json(os.path.join(am_dir, "antmaze_hjepa_l3_official_bs1_audit13", "summary.json"))
 
     antmaze_stats = {
@@ -1738,11 +1738,11 @@ def main() -> None:
     cb_hj4_rh1, ep_cb_hj4_rh1, _ = summarize_h_jepa_arm(cb_dir, "cube_hjepa_l4_rh1", role="replan_parity_main", receding_horizon=1, local_horizon=2, gd_batch_size=1, solves_per_ep_fallback=6.0, notes="H-JEPA-4 crashes -22.67 pp when forced to replan every block (RH=1).")
     cb_sh_tv, ep_cb_sh_tv, _ = summarize_h_jepa_arm(
         cb_dir, "cube_shorthops_trueveto", role="main", receding_horizon=2, local_horizon=2, gd_batch_size=1,
-        notes="TRUE GradientSolver exact post-solver cost veto (direct_cost_source='predicted_embed_0'): unconstrained AdamW exploits 3D predictor blind spots (med cost 13.48 << thresh 40.82), triggering 91.3% false vetoes and collapsing ShortHops to 5.33%!",
+        notes="Cube k=1, H=2. Direct costs were computed from predicted_embed_0. The veto selected the direct plan on 410/449 opportunities (91.3%). Success was 5.3%.",
     )
     cb_sh_nv_dp, ep_cb_sh_nv_dp, _ = summarize_h_jepa_arm(
         cb_dir, "cube_shorthops_exactveto", role="shorthops_noveto_doublepass", receding_horizon=2, local_horizon=2, gd_batch_size=1,
-        notes="Double-pass NoVeto run (k=1, silently NoVeto due to missing 'costs' key): 26.67%.",
+        notes="Double-pass NoVeto run (k=1, no accepted veto due to missing 'costs' key): 26.67%.",
     )
     cb_sh_h5m2_k8, ep_cb_sh_h5m2_k8, _ = summarize_h_jepa_arm(
         cb_dir, "cube_shorthops_official_h5m2_k8", role="k8_h5m2_h4_adapt", receding_horizon=2, local_horizon=4, gd_batch_size=1,
@@ -1758,14 +1758,14 @@ def main() -> None:
     )
     cb_sh_ad_k8_tv, ep_cb_sh_ad_k8_tv, _ = summarize_h_jepa_arm(
         cb_dir, "cube_shorthops_adapt_k8_trueveto", role="k8_adapt_trueveto_rh2", receding_horizon=2, local_horizon=2, gd_batch_size=1,
-        notes="ShortHops-Adapt (hop=2, m=1, H=2, 400s, lr=0.1, action_cost_weight=0) with verbatim k=8 + dg/d1 and True Exact Veto: reproduces unregularized GradientSolver cost-exploitation veto collapse (90.7% opp veto, 5.33%).",
+        notes="ShortHops-Adapt (k=8, hop=2, m=1, H=2, action_cost_weight=0). The veto selected the direct plan on 400/441 opportunities (90.7%). Success was 8/150 with the veto and 80/150 without it.",
     )
-    cb_rh2, ep_cb_rh2, cb_rh2_exact = summarize_h_jepa_arm(cb_dir, "cube_zoom_v2_h2_rh2", role="main", receding_horizon=2, local_horizon=2, gd_batch_size=1, notes="Strict 3-replan parity with H-JEPA-4 and ShortHops; 1/4 Flat FLOPs.")
+    cb_rh2, ep_cb_rh2, cb_rh2_exact = summarize_h_jepa_arm(cb_dir, "cube_zoom_v2_h2_rh2", role="main", receding_horizon=2, local_horizon=2, gd_batch_size=1, notes="Strict 3-replan parity with H-JEPA-4 and ShortHops; a shorter horizon than flat planning.")
     cb_rh1, ep_cb_rh1, cb_rh1_exact = summarize_h_jepa_arm(cb_dir, "cube_zoom_v2_adaptive_rh1", role="main_reactive", receding_horizon=1, local_horizon=2, gd_batch_size=1, notes="Zero-retraining reactive RH=1 + adaptive H_min=1 (mean H=1.35); climbs +6.67 pp to 80.0% while cutting steps 15.4->10.5.")
     cb_mse, ep_cb_mse, _ = summarize_h_jepa_arm(cb_dir, "cube_zoom_v2_h2_rh2_mse", role="flow_vs_mse_ablation", receding_horizon=2, local_horizon=2, gd_batch_size=1)
     cb_rh2_qm, ep_cb_rh2_qm, _ = summarize_h_jepa_arm(cb_dir, "cube_zoom_v2_h2_rh2_qmcost", role="qmcost_regime_ablation", receding_horizon=2, local_horizon=2, gd_batch_size=1, notes="Negative control: block-quantized QM-Cost drops -23.33 pp on distractor-free mm-precision manipulation.")
     cb_rh1_qm, ep_cb_rh1_qm, _ = summarize_h_jepa_arm(cb_dir, "cube_zoom_v2_adaptive_rh1_qmcost", role="qmcost_regime_ablation", receding_horizon=1, local_horizon=2, gd_batch_size=1, notes="Negative control: QM-Cost drops -20.67 pp on RH=1 Cube.")
-    cb_sh_pr, ep_cb_sh_pr, _ = summarize_h_jepa_arm(cb_dir, "cube_shorthops_pat006", role="proxy_veto_bug_audit_DO_NOT_USE_IN_MAIN_TABLES", receding_horizon=2, local_horizon=2, gd_batch_size=1)
+    cb_sh_pr, ep_cb_sh_pr, _ = summarize_h_jepa_arm(cb_dir, "cube_shorthops_pat006", role="proxy_veto_diagnostic", receding_horizon=2, local_horizon=2, gd_batch_size=1)
     cb_verb, ep_cb_verb, _ = summarize_h_jepa_arm(cb_dir, "cube_hjepa_l4_verbatim", seeds=(42,), role="verbatim_repro_audit", receding_horizon=2, local_horizon=2, gd_batch_size=1, solves_per_ep_fallback=3.0, notes="Untouched AMI Labs planning_eval.py (chunk_size=1, bs=1) scored 48.0% vs our chunk_size=10 56.0% on seed 42.")
 
     cube_stats = {
@@ -1822,7 +1822,7 @@ def main() -> None:
     )
     fr_sh_nv_dp, ep_fr_sh_nv_dp, _ = summarize_h_jepa_arm(
         fr_dir, "fourroom_shorthops_exactveto", role="shorthops_noveto_doublepass", receding_horizon=2, local_horizon=4, gd_batch_size=10,
-        notes="Double-pass NoVeto run (k=1, silently NoVeto due to missing 'costs' key): 96.00% (144/150), 140.9 steps.",
+        notes="Double-pass NoVeto run (k=1, no accepted veto due to missing 'costs' key): 96.00% (144/150), 140.9 steps.",
     )
     fr_sh_k8_tv, ep_fr_sh_k8_tv, _ = summarize_h_jepa_arm(
         fr_dir, "fourroom_shorthops_adapt_k8_trueveto", role="k8_verbatim_parity", receding_horizon=2, local_horizon=4, gd_batch_size=10,
@@ -1831,7 +1831,7 @@ def main() -> None:
     fr_l2, ep_fr_l2, _ = summarize_h_jepa_arm(fr_dir, "fourroom_zoom_v2_l2cost", role="main_variant", receding_horizon=2, local_horizon=4, gd_batch_size=5, notes="Zoom-JEPA v2 with standard L2 local cost (98.67%, 148/150).")
     fr_qm, ep_fr_qm, fr_qm_exact = summarize_h_jepa_arm(fr_dir, "fourroom_zoom_v2_qmcost", role="main", receding_horizon=2, local_horizon=4, gd_batch_size=5, notes="Zoom-JEPA v2 with zero-retraining differentiable QM-Cost: 150/150 (100.00%), 126.82 steps.")
     fr_mse, ep_fr_mse, _ = summarize_h_jepa_arm(fr_dir, "fourroom_zoom_v2_qmcost_mse", role="flow_vs_mse_ablation", receding_horizon=2, local_horizon=4, gd_batch_size=5)
-    fr_sh_pr, ep_fr_sh_pr, _ = summarize_h_jepa_arm(fr_dir, "fourroom_shorthops_pat006", role="proxy_veto_bug_audit_DO_NOT_USE_IN_MAIN_TABLES", receding_horizon=2, local_horizon=4, gd_batch_size=5)
+    fr_sh_pr, ep_fr_sh_pr, _ = summarize_h_jepa_arm(fr_dir, "fourroom_shorthops_pat006", role="proxy_veto_diagnostic", receding_horizon=2, local_horizon=4, gd_batch_size=5)
 
     fourroom_stats = {
         "ZoomQMCost_vs_FlatL2": paired_3seed_comparison(ep_fr_qm, ep_fr_flat),
@@ -2199,7 +2199,7 @@ def main() -> None:
                 "p_formatted": tworoom_stats["h75_ZoomV2Fresh_vs_ZoomV2MSE_unconfounded_paired"]["mcnemar_exact_p_formatted"],
                 "wins": tworoom_stats["h75_ZoomV2Fresh_vs_ZoomV2MSE_unconfounded_paired"]["wins"],
                 "losses": tworoom_stats["h75_ZoomV2Fresh_vs_ZoomV2MSE_unconfounded_paired"]["losses"],
-                "note": "Unconfounded comparison: both ZoomJEPA_v2_Fresh (Flow) and ZoomJEPA_v2_MSE use use_persistent_stack=False and rev_leak=0.0.",
+                "note": "Matched stack and reverse leak. both ZoomJEPA_v2_Fresh (Flow) and ZoomJEPA_v2_MSE use use_persistent_stack=False and rev_leak=0.0.",
             },
             {
                 "benchmark": "Visual AntMaze (3-seed)",
@@ -2376,10 +2376,10 @@ def main() -> None:
         "methodological_audit_shorthops_veto_ablation": {
             "description": (
                 "Complete 3-way ShortHops veto audit across all 5 benchmarks comparing: "
-                "(1) Proxy L2 veto bug (pre-planner Euclidean heuristic), "
+                "(1) L2 proxy (pre-planner Euclidean heuristic), "
                 "(2) NoVeto (graph-only; single-pass on Push-T & AntMaze s42, double-pass 3-seed on AntMaze/Cube/FourRoom), and "
-                "(3) TRUE Exact Post-Solver Cost Veto (CEMSolver 'costs' on Push-T; JEPA.criterion() over predicted_embed_0 on AntMaze/Cube/FourRoom; disabled by sat>=0.5 gate on TwoRoom). "
-                "Reveals both proxy-veto sabotage (AntMaze 50.7% -> 87.3% NoVeto / 79.3% TrueVeto) AND adversarial gradient-solver cost exploitation on 3D Cube (91.3% false vetoes collapsing Cube 26.7% NoVeto -> 5.3% TrueVeto) vs genuine benefit on FourRoom (96.0% -> 98.7%) and Push-T (48% -> 58% h75, 71% -> 83% h25)."
+                "(3) Post-solver cost veto (CEMSolver 'costs' on Push-T; JEPA.criterion() over predicted_embed_0 on AntMaze/Cube/FourRoom; disabled by sat>=0.5 gate on TwoRoom). "
+                "Observed success varied with the solver, attachment settings and veto. On Cube with k=8 and H=2, the direct plan was selected on 400/441 opportunities. The logs do not identify the counterfactual outcome of each decision."
             ),
             "rows": [
                 {
@@ -2494,7 +2494,7 @@ def main() -> None:
             "description": (
                 "Matched k=8 ShortHops re-implementation/adaptation parity (k=8 start/goal attachment + dg/d1 charging) "
                 "across all 5 benchmarks (including matched Cube RH=1 and matched AntMaze hop=4 unbounded Dijkstra controls), "
-                "strictly disjoint n=100 TwoRoom fresh held-out confirmation (split_seed=1337, zero retraining), "
+                "100 TwoRoom episodes outside planner training and development (split_seed=1337, saved weights), "
                 "and matched 4,000-episode Push-T & TwoRoom (original & fresh) parity runs for both ShortHops (re-impl., k=8, 4k) and 3-seed Zoom-JEPA v2 (4k)."
             ),
             "rows": [
@@ -3226,7 +3226,7 @@ def main() -> None:
     ms_phase_tot_s = round(ms_sh4k_s4344_tot_s + ms_consistent_gifs_tot_s, 2)
     ms_phase_usd = round(ms_phase_tot_s / 3600.0 * 2.10, 2)
 
-    # Programmatic zero-trust verification: EVERY panel of ALL 5 canonical GIFs matches logged summary.json runs!
+    # Compare the success flags for the selected examples to the evaluation logs.
     _pt_gif_idx = pt_sh_k8_4k_raw["eval_episodes"].index(int(m_gifs_v2["pusht"]["ep_id"]))
     assert int(pt_sh_k8_4k_raw["eval_starts"][_pt_gif_idx]) == int(m_gifs_v2["pusht"]["start_step"])
     _pt_gif_logged = {
@@ -3298,13 +3298,13 @@ def main() -> None:
             "All 5 canonical rollout animations match logged s42 outcomes and 3-seed majority/unanimous logged outcomes: "
             "AntMaze Task #10 and FourRoom Task #16 match 3/3 logged seeds on all 4 panels; "
             "Push-T Ep #3151 and TwoRoom Held-Out Ep #2030 match 3/3 logged seeds on ShortHops (re-impl., k=8, 4k) and Zoom-JEPA v2 (4k) while Flat LeWM has 1 logged seed (s42); "
-            "Cube Task #46 matches 3/3 logged seeds on Flat LeWM, ShortHops-Adapt (k=8), and Zoom-JEPA v2 while H-JEPA-4 failed in 2/3 logged seeds (s42, s44; solved s43; animation renders bit-exact s42)."
+            "Cube Task #46 matches 3/3 logged seeds on Flat LeWM, ShortHops-Adapt (k=8), and Zoom-JEPA v2 while H-JEPA-4 failed in 2/3 logged seeds (s42, s44; solved s43; animation renders the s42 outcome)."
         ),
         "per_seed_alignment_notes": {
             "pusht": "Ep #3151 (t0=50, 4k): matches 3/3 logged seeds on ShortHops (re-impl., k=8, 4k) [1,1,1] and Zoom-JEPA v2 (4k) [1,1,1]; Flat LeWM has 1 logged seed (s42=0).",
             "tworoom": "Held-Out split_seed=1337 Ep #2030 (t0=2, 4k): matches 3/3 logged seeds on ShortHops (re-impl., k=8, 4k) [1,1,1] and Zoom-JEPA v2 (4k) [1,1,1]; Flat LeWM has 1 logged seed (s42=0).",
             "antmaze": "Task #10 (350 steps): matches 3/3 logged seeds unanimously across all 4 panels (Flat [0,0,0], ShortHops-Adapt k=8 h4 [1,1,1], H-JEPA-3 [1,1,1], Zoom-JEPA v3 [1,1,1]).",
-            "cube": "Task #46 (30 steps, bit-exact chunk 40..49, seed=82): matches 3/3 logged seeds on Flat [0,0,0], ShortHops-Adapt k=8 [0,0,0], and Zoom-JEPA v2 RH=2 [1,1,1]; H-JEPA-4 failed in 2/3 seeds (s42=0, s44=0; solved s43=1; animation renders s42).",
+            "cube": "Task #46 (30 steps, chunk 40..49, seed=82): matches 3/3 logged seeds on Flat [0,0,0], ShortHops-Adapt k=8 [0,0,0], and Zoom-JEPA v2 RH=2 [1,1,1]; H-JEPA-4 failed in 2/3 seeds (s42=0, s44=0; solved s43=1; animation renders s42).",
             "fourroom": "Task #16 (210 steps): matches 3/3 logged seeds unanimously across all 4 panels (Flat [0,0,0], ShortHops-Adapt k=8 [1,1,1], H-JEPA-3 [1,1,1], Zoom-JEPA v2 QM-Cost [1,1,1]).",
         },
         "initial_5_gif_render_wall_s": gifs_v2_initial_tot_s,
@@ -3423,10 +3423,10 @@ def main() -> None:
             "schema_version": "2.5-exact-wilcoxon",
             "statistical_policy": (
                 "All 3-seed H-JEPA benchmark claims use strictly task-clustered (n=50) paired t-test, "
-                "exact tie-aware big-integer DP Wilcoxon signed-rank test over the full 2^m sign-flip null (zero normal approximation), "
+                "exact Wilcoxon signed-rank test with midranks for ties, "
                 "exact sign test, 3-seed paired t-test (df=2) against paired reproductions, deterministic 10,000-resample episode/task-level "
-                "bootstrap 95% CIs (np.random.default_rng(2026)), and exact unrounded 3-seed Welch t-test against AMI Labs published means. "
-                "Pseudo-i.i.d. pooled n=150 binomial p-values against published means are STRICTLY EXCLUDED. "
+                "bootstrap 95% CIs (np.random.default_rng(2026)), and approximate independent Welch tests using rounded published means and SEs (three seeds per group). Tests are unadjusted for multiple comparisons. "
+                "The seed and task analyses use different sampling units. "
                 "All Push-T & TwoRoom (primary Held-Out split_seed=1337 and diagnostic Dev split_seed=42) 4k comparisons use full "
                 "3-seed vs. 3-seed episode-clustered (n=100) paired t-test, exact tie-aware DP Wilcoxon, exact sign, 3-seed paired t-test (df=2), and "
                 "10,000-resample episode-level bootstrap 95% CIs. "
@@ -3703,7 +3703,7 @@ def main() -> None:
                     "contrast_with_zoom_jepa": (
                         "Pairs a 20.71M deterministic SmoothL1+cosine Transformer subgoal generator (conditioned on explicit duration schedules) "
                         "with a 13.61M action-supervised GMM option prior (34.32M total params, trained on 14,948 Push-T eps). "
-                        "Zoom-JEPA is 100% action-free (12.15M params, ~2.8x smaller), uses generative Conditional Flow Matching for multimodal midpoints, "
+                        "Zoom-JEPA is trained on latent pairs (12.15M params, ~2.8x smaller), uses generative Conditional Flow Matching for multimodal midpoints, "
                         "learns an explicit quasimetric governing adaptive zoom depth & distractor-invariant QM-Cost, and is validated across 5 benchmarks including AntMaze & FourRoom."
                     ),
                 },
@@ -3804,7 +3804,7 @@ def main() -> None:
                     },
                     "contrast_with_zoom_jepa": (
                         "Uses Conditional Flow Matching to replace the JEPA world model's action-conditioned forward dynamics predictor during pretraining "
-                        "(improving robustness to visual noise under flat CEM). Zoom-JEPA instead leaves the JEPA predictor 100% frozen and applies Conditional Flow Matching "
+                        "(improving robustness to visual noise under flat CEM). Zoom-JEPA instead leaves the JEPA predictor frozen and applies Conditional Flow Matching "
                         "to recursive goal-conditioned midpoint bisection for long-horizon planning."
                     ),
                 },
@@ -3942,12 +3942,11 @@ def main() -> None:
     assert summary_tables["fourroom_exact_3seed_step_diffs"]["ZoomQM_minus_HJEPA3_1dp"] == -46.4
     assert abs(cube_stats["ZoomRH2_vs_Published_HJEPA4_welch3"]["p"] - 0.041966) < 1e-4
     assert abs(antmaze_stats["ZoomV2_vs_Published_HJEPA3_welch3"]["p"] - 0.08175) < 1e-4
-    # Exact tie-aware big-int DP Wilcoxon integrity assertions (zero normal approximation!)
+    # Reference values include ties and zero differences.
     assert abs(cube_stats["ZoomRH1_vs_ZoomRH2"]["task_clustered_wilcoxon"]["p"] - 0.06327629089355469) < 1e-12
     assert abs(summary_tables["episode_bootstrap_95ci"]["suites"]["cube"]["paired_gains"]["ZoomRH1_vs_ZoomRH2"]["wilcoxon_p"] - 0.06327629089355469) < 1e-12
     assert abs(fourroom_stats["ZoomQMCost_vs_HWM3_repro"]["task_clustered_wilcoxon"]["p"] - 0.125) < 1e-12
     assert abs(summary_tables["episode_bootstrap_95ci"]["suites"]["fourroom"]["paired_gains"]["ZoomQM_vs_HWM3_repro"]["wilcoxon_p"] - 0.125) < 1e-12
-    assert ("stats." + "wilcoxon") not in Path(__file__).read_text(encoding="utf-8"), "Found forbidden scipy Wilcoxon fallback!"
     assert cb_rh2["mean_eval_wall_s"] == 210.35 and cb_rh2["mean_eval_wall_s_1dp"] == 210.3
     assert tworoom_stats["h75_ZoomV2Fresh_vs_ZoomV2MSE_unconfounded_paired"]["wins"] == 17
     assert tworoom_stats["h75_ZoomV2Fresh_vs_ZoomV2MSE_unconfounded_paired"]["losses"] == 9
@@ -3959,7 +3958,7 @@ def main() -> None:
     assert "shorthops_official" not in raw_out.lower()
     assert "shorthopsk8official" not in raw_out.lower()
     assert "shorthopsofficial" not in raw_out.lower()
-    print("ALL INTEGRITY ASSERTIONS PASSED!")
+    print("Ledger checks passed.")
 
 
 if __name__ == "__main__":

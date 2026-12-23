@@ -1,9 +1,4 @@
-"""`FourRoom Distractors` Evaluation (`Zoom-JEPA v2` vs. `H-JEPA-3`, `HWM-3`, & `ShortHops-Adapt`).
-
-Runs 100% inside `kevinghst/H-JEPA`'s exact `swm/FourRoomDistractors-v0` stack (`fourroom_flat.yaml`,
-`fourroom_l3.yaml`, `fourroom_tp35_cross2_goal75_n50_d1.pt`, `eval_budget=210`, `goal_offset_steps=60`)
-with strict 100.0% same-data parity on `fourroom_tp35_d1.h5` across all 3 seeds (`42, 43, 44`).
-"""
+"""Evaluate the FourRoom Distractors planners on the H-JEPA task set."""
 
 from __future__ import annotations
 
@@ -417,7 +412,7 @@ def execute_fourroom_arm(
     out_root: str | Path,
     on_checkpoint: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
-    """Execute a `FourRoom Distractors` evaluation arm with 100% same-data parity."""
+    """Evaluate one FourRoom Distractors planner configuration."""
     import stable_worldmodel as swm
     from omegaconf import OmegaConf
     from torchvision.transforms import v2 as transforms

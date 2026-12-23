@@ -370,7 +370,7 @@ class ZoomJEPAPlanner:
                 else:
                     break
 
-            # 2. Surprise / stall invalidation: if we stopped making progress toward top subgoal, re-plan cleanly!
+            # 2. Surprise / stall invalidation: if we stopped making progress toward top subgoal, re-plan cleanly
             if len(self._stack) > 1:
                 d_top = self._est_dist(zc, self._stack[-1])
                 if self._prev_dist_to_top is not None and d_top >= self._prev_dist_to_top - 0.15:
@@ -382,7 +382,7 @@ class ZoomJEPAPlanner:
                     self._prev_dist_to_top = None
                     self._stall_count = 0
 
-        # 3. Lazy Coarse-to-Fine Recursive Bisection of ONLY the left-most segment!
+        # 3. Lazy Coarse-to-Fine Recursive Bisection of ONLY the left-most segment
         depth = len(self._stack) - 1
         while depth < self.max_depth:
             z_top = self._stack[-1]

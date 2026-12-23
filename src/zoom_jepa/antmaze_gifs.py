@@ -240,7 +240,7 @@ def _record_policy_rollouts(
                 world.step()
                 newly = np.logical_and(world.terminateds, solved_step < 0)
                 if newly.any():
-                    # Capture exact goal-reaching frame BEFORE freezing on subsequent steps!
+                    # Capture exact goal-reaching frame BEFORE freezing on subsequent steps
                     px_all = world.infos["pixels"]
                     xy_all = world.infos["xy"]
                     for i in np.nonzero(newly)[0]:
@@ -509,7 +509,7 @@ def compose_4panel_antmaze_gif(
 
         gif_frames.append(np.asarray(canvas, dtype=np.uint8))
 
-    # Verify GIF frames actually animate cleanly!
+    # Verify GIF frames actually animate cleanly
     gif_diff = float(np.mean(np.abs(gif_frames[len(gif_frames) // 2].astype(np.float32) - gif_frames[0].astype(np.float32))))
     assert gif_diff > 0.5, f"Composed GIF for task {task_idx} appears static (diff={gif_diff})!"
 

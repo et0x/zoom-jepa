@@ -251,7 +251,7 @@ def execute_zoom_jepa_benchmark(
     out_dir = Path(out_root) / run_id
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. Load cached official LeWM latents & enforce STRICT zero train/test episode leakage!
+    # 1. Load cached official LeWM latents & enforce STRICT zero train/test episode leakage
     cache_path = ds_root / f"{env_key}_lewm_latents.pt"
     cache = torch.load(cache_path, map_location="cpu", weights_only=False)
     train_eps = np.asarray(cache["train_eps"], dtype=np.int64)
@@ -270,7 +270,7 @@ def execute_zoom_jepa_benchmark(
 
     # 2. Load official HDF5Dataset + scalers + frozen official LeWM model
     # `swm.data.HDF5Dataset(name, cache_dir=...)` looks for `<cache_dir>/datasets/<name>.h5`;
-    # symlink `/tmp/swm_cache/datasets/<h5_name>` -> `<ds_root>/<h5_name>` cleanly without moving `/vol` files!
+    # symlink `/tmp/swm_cache/datasets/<h5_name>` -> `<ds_root>/<h5_name>` cleanly without moving `/vol` files
     swm_cache = Path("/tmp/swm_cache")
     swm_ds_dir = swm_cache / "datasets"
     swm_ds_dir.mkdir(parents=True, exist_ok=True)
@@ -297,10 +297,10 @@ def execute_zoom_jepa_benchmark(
         num_eval=num_eval,
         seed=seed,
     )
-    # Double-check every evaluated episode is strictly NOT in train_eps!
+    # Double-check every evaluated episode is strictly NOT in train_eps
     assert set(eval_episodes).isdisjoint(set(train_eps.tolist())), "LEAKAGE: eval_episodes intersects train_eps!"
 
-    # 3. Train Option 2 modules strictly on `train_eps` latents (100% coverage)
+    # 3. Train modules on `train_eps` latents
     t_tr = time.perf_counter()
     print(f"[{run_id}] Training QuasimetricStepDistance ({qm_steps} steps) on {len(z_train)} train blocks...", flush=True)
     qm_100, qm_100_logs = train_quasimetric_distance(
@@ -424,7 +424,7 @@ def execute_zoom_jepa_benchmark(
                 flush=True,
             )
 
-    # 5. Low-Coverage Generalization Stress Test (25% of train_eps) on 75-step horizon!
+    # 5. Low-Coverage Generalization Stress Test (25% of train_eps) on 75-step horizon
     results_low_cov: dict[str, Any] = {}
     if run_low_cov and 75 in horizons:
         rng_sub = np.random.default_rng(seed + 999)
@@ -539,7 +539,7 @@ def execute_zoom_jepa_v2_audit(
     chunk_envs: int = 50,
     cem_batch_size: int = 25,
 ) -> dict[str, Any]:
-    """Zoom-JEPA v2: Scale-invariant `Zoom-JEPA v2` calibration on saved 100% weights + ShortHops veto audit."""
+    """Zoom-JEPA v2: Scale-invariant `Zoom-JEPA v2` calibration on saved weights + ShortHops veto audit."""
     import stable_worldmodel as swm
     from scipy.sparse import csr_matrix
     from zoom_jepa.models import (
@@ -582,7 +582,7 @@ def execute_zoom_jepa_v2_audit(
     mse_100.load_state_dict(v1_ckpt["mse_state"])
     mse_100.eval()
 
-    # 2. Load official HDF5Dataset + exact same paired test episodes from v1!
+    # 2. Load official HDF5Dataset + exact same paired test episodes from v1
     swm_cache = Path("/tmp/swm_cache")
     swm_ds_dir = swm_cache / "datasets"
     swm_ds_dir.mkdir(parents=True, exist_ok=True)
@@ -614,7 +614,7 @@ def execute_zoom_jepa_v2_audit(
     }
 
     if env_key == "tworoom":
-        # Verify v2 scale-invariant calibration on TwoRoom using exact already-saved v1 weights!
+        # Verify v2 scale-invariant calibration on TwoRoom using exact already-saved v1 weights
         arms = {
             "ZoomJEPA_v2_Stack": (
                 [25, 50, 75],
@@ -689,7 +689,7 @@ def execute_zoom_jepa_v2_audit(
                     flush=True,
                 )
     else:
-        # PRO-001 Fairness Audit on Push-T: check standard ShortHops graph connectivity & test beefed-up ShortHops!
+        # PRO-001 Fairness Audit on Push-T: check standard ShortHops graph connectivity & test beefed-up ShortHops
         sh_std = ShortHopsPAT006Planner(
             z_train.numpy(), ep_train, st_train, k_nn=8, cutoff_mult=2.0, phi_jump=2.0, hop_h=5, margin_m=2, device=device
         )
@@ -877,7 +877,7 @@ def execute_zoom_jepa_hardening(
     }
 
     if arm == "FreshHeldOut_Confirm":
-        # Brand-new unseen held-out episodes strictly disjoint from BOTH train_eps AND orig test_eps!
+        # Brand-new unseen held-out episodes strictly disjoint from BOTH train_eps AND orig test_eps
         from zoom_jepa.models import ConditionalMidpointFlow, QuasimetricStepDistance
 
         fresh_seed = int(job_spec.get("fresh_split_seed", 1337))

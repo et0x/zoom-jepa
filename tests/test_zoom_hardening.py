@@ -1,4 +1,4 @@
-"""Local pre-flight unit tests for Paper Hardening (Exact Oved & Wolf Cost Veto)."""
+"""Planner, solver and evaluation protocol regression tests."""
 
 from __future__ import annotations
 
@@ -565,4 +565,46 @@ def test_select_extra_disjoint_episodes_4k_zero_leakage() -> None:
     assert combined.isdisjoint(orig_test) and combined.isdisjoint(fresh_test)
 
 
+def test_archived_veto_runs_keep_waypoint_after_direct_solve() -> None:
+    """The old run IDs represent two solves and zero accepted direct plans."""
+    from pathlib import Path
+    import json
 
+    configs = Path(__file__).resolve().parents[1] / "configs"
+    for env in ("antmaze", "cube", "fourroom"):
+        suffix = "all" if env == "antmaze" else "shorthops_exactveto"
+        jobs = json.loads((configs / f"harden_{env}_{suffix}.json").read_text())
+        archived = [j for j in jobs if "_exactveto_" in j["run_id"]]
+        assert len(archived) == 3
+        assert all(j["veto_mode"] == "legacy_no_veto" for j in archived)
+        corrected = json.loads((configs / f"harden_{env}_shorthops_trueveto.json").read_text())
+        assert all(j["veto_mode"] == "exact_cost" for j in corrected)
+
+    class LegacyPlanner(_DummySHPlanner):
+        veto_mode = "legacy_no_veto"
+
+    class Inner:
+        action_dim = 4
+        n_envs = 1
+        horizon = 4
+
+        def configure(self, **kwargs):
+            self.goals = []
+
+        def solve(self, info_dict, **kwargs):
+            goal = info_dict["goal_embed_0"][0, 0, 0].item()
+            self.goals.append(goal)
+            return {"actions": torch.full((1, 4, 4), goal), "costs": torch.zeros(1)}
+
+    for solver in (AntMazeSubgoalSolver, CubeSubgoalSolver):
+        inner = Inner()
+        options = ({"goal_level": 1} if solver is AntMazeSubgoalSolver else
+                   {"receding_horizon": 2, "enable_adaptive_horizon": False, "enable_choke_zoom": False})
+        wrapper = solver(hjepa_model=_DummyHJEPA(), inner_solver=inner, planner_factory=LegacyPlanner,
+                         fixed_horizon=4, device="cpu", **options)
+        wrapper.configure(action_space=None, n_envs=1, config=_Cfg(), level=1)
+        info = {"pixels": torch.zeros(1, 1, 3, 8, 8), "goal": torch.zeros(1, 1, 3, 8, 8)}
+        out = wrapper.solve(info, steps_taken=0, eval_budget=50)
+        assert inner.goals == [10.0, -5.0]
+        assert (out["actions"] == -5.0).all()
+        assert wrapper.build_telemetry_summary()["veto_count"] == 0

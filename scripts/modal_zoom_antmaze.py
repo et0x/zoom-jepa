@@ -100,7 +100,7 @@ vol = modal.Volume.from_name(VOLUME_NAME, create_if_missing=True)
 
 
 def _build_antmaze_image() -> modal.Image:
-    """Build exact `kevinghst/H-JEPA` pinned environment for bit-exact Visual AntMaze (`mujoco==3.14.0`)."""
+    """Build exact `kevinghst/H-JEPA` pinned environment for reproducible Visual AntMaze (`mujoco==3.14.0`)."""
     img = (
         modal.Image.debian_slim(python_version="3.11")
         .apt_install(
@@ -209,7 +209,7 @@ def stage_antmaze_official_remote(seeds: list[int] | None = None) -> dict[str, A
 
     report: dict[str, Any] = {"seeds": seeds, "files": {}}
 
-    # 1. Download official Visual AntMaze train & val HDF5 + official 50-task eval_trajs!
+    # 1. Download official Visual AntMaze train & val HDF5 + official 50-task eval_trajs
     ds_files = [
         "visual_antmaze_medium_explore_stitch_train.h5",
         "visual_antmaze_medium_stitch_val.h5",
@@ -252,7 +252,7 @@ def stage_antmaze_official_remote(seeds: list[int] | None = None) -> dict[str, A
             info["total_blocks_stride5"] = int(sum((int(L) + 4) // 5 for L in ep_lens))
         report[f"h5_{h5_name}"] = info
 
-    # 4. Inspect eval_trajs payload & smoke-test `ant_lewm` + `ant_hjepa_l3` + `swm/OGBAntMaze-v0`!
+    # 4. Inspect eval_trajs payload & smoke-test `ant_lewm` + `ant_hjepa_l3` + `swm/OGBAntMaze-v0`
     ev = torch.load(ds_root / "eval_trajs/ant/expert_grid_d3_n50.pt", map_location="cpu", weights_only=False)
     report["eval_trajs_keys"] = list(ev.keys()) if isinstance(ev, dict) else type(ev).__name__
     if isinstance(ev, dict) and "data" in ev:
@@ -308,7 +308,7 @@ def stage_antmaze_official_remote(seeds: list[int] | None = None) -> dict[str, A
 
 @app.function(gpu="A100-40GB", cpu=8, memory=65536, image=image, volumes={VOLUME_MOUNT: vol}, timeout=7200)
 def encode_antmaze_latents_remote(seed: int = 42) -> dict[str, Any]:
-    """Encode 100% of `visual_antmaze_medium_explore_stitch_train.h5` (+ val) through frozen `ant_lewm` & `ant_hjepa_l3`."""
+    """Encode `visual_antmaze_medium_explore_stitch_train.h5` (+ val) through frozen `ant_lewm` & `ant_hjepa_l3`."""
     _prep_remote()
     vol.reload()
     from zoom_jepa.antmaze_runner import encode_and_cache_antmaze_latents
@@ -324,7 +324,7 @@ def encode_antmaze_latents_remote(seed: int = 42) -> dict[str, Any]:
 
 @app.function(gpu="A100-40GB", cpu=8, memory=65536, image=image, volumes={VOLUME_MOUNT: vol}, timeout=7200)
 def encode_antmaze_lewm_multi_remote(seeds: list[int]) -> dict[str, Any]:
-    """Single-NVMe-copy single-pass encoding of 100% train+val through multiple `ant_lewm` seeds."""
+    """Single-NVMe-copy single-pass encoding of the training and validation sets through multiple `ant_lewm` seeds."""
     _prep_remote()
     vol.reload()
     from zoom_jepa.antmaze_runner import encode_and_cache_antmaze_lewm_multi_seed

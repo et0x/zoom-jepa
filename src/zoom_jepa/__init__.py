@@ -1,9 +1,4 @@
-"""Adaptive Coarse-to-Fine Recursive-Midpoint JEPA (`Zoom-JEPA`).
-
-Purely learned, graph-free hierarchical latent planning benchmarked apples-to-apples
-against Flat `LeWM + CEM` and `Short Hops, Long Plans` (arXiv:2612.11606)
-on exact official frozen `LeWorldModel` checkpoints (`swm/PushT-v1`, `swm/TwoRoom-v1`).
-"""
+"""Zoom-JEPA models and planning utilities for frozen latent world models."""
 
 from zoom_jepa.models import (
     ConditionalMidpointFlow,

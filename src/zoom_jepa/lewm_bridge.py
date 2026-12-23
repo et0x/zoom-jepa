@@ -1,10 +1,10 @@
-"""Exact Bridge to Official Frozen `LeWorldModel` Checkpoints & `stable-worldmodel` `World.evaluate` / `CEMSolver`.
+"""Shared LeWM checkpoints, preprocessing and simulator settings for Push-T and TwoRoom.
 
-Guarantees 100% apples-to-apples parity across ALL planners:
+The planners use the following defaults.
   - Identical frozen `LeWM` encoder, projector, predictor, pred_proj, and action_encoder (`quentinll/lewm-{pusht,tworooms}`).
   - Identical `ImageNet` pixel preprocessing and dataset `StandardScaler` action/proprio normalization.
   - Identical `swm.solver.CEMSolver` (`num_samples=300, n_steps=30, topk=30, var_scale=1.0, action_block=5`).
-  - Identical `swm.World.evaluate(...)` simulator resets, goal images, and official success metric!
+  - Simulator resets, goal images and success metrics from `swm.World.evaluate`.
 """
 
 from __future__ import annotations
@@ -24,7 +24,6 @@ except ImportError:
 import numpy as np
 from sklearn import preprocessing
 import torch
-from torchvision.transforms import v2 as transforms
 
 
 ENV_CONFIGS: dict[str, dict[str, Any]] = {
@@ -56,6 +55,7 @@ ENV_CONFIGS: dict[str, dict[str, Any]] = {
 def build_lewm_img_transform(img_size: int = 224):
     """Exact image transform from upstream `le-wm/eval.py`."""
     import stable_pretraining as spt
+    from torchvision.transforms import v2 as transforms
 
     return transforms.Compose(
         [
@@ -250,7 +250,7 @@ def encode_and_cache_lewm_latents(
         z_tr, ep_tr, blk_tr, raw_tr = _encode_episode_subset(train_pos, train_eps)
         z_te, ep_te, blk_te, raw_te = _encode_episode_subset(test_pos, test_eps)
 
-    # Measure official LeWM latent saturation diagnostics (d_1 / d_rand) strictly on train_eps!
+    # Measure official LeWM latent saturation diagnostics (d_1 / d_rand) strictly on train_eps
     z_tr_f = z_tr.float().numpy()
     same_next = (ep_tr[:-1] == ep_tr[1:]) & (blk_tr[1:] == blk_tr[:-1] + 1)
     c_src = np.nonzero(same_next)[0]
@@ -496,7 +496,7 @@ def encode_and_cache_lewm_latents_4k(
         raw_tr = np.asarray(base["raw_step_train"], dtype=np.int64)
         train_eps_4k = orig_train_eps.copy()
 
-    # Final hard zero-leakage assertions!
+    # Final hard zero-leakage assertions
     tr_set = set(train_eps_4k.tolist())
     assert len(tr_set) == len(train_eps_4k), "Duplicate episode IDs in train_eps_4k!"
     assert tr_set == set(np.unique(ep_tr).tolist()), "Mismatch between train_eps_4k and ep_train!"
@@ -690,7 +690,7 @@ def make_hierarchical_policy(
 
                 # Exact Oved & Wolf (arXiv:2612.11606) post-solver predicted-terminal-cost veto:
                 # For any proposal requesting exact_cost veto, try direct CEM at z_goal first;
-                # keep direct plan iff predicted terminal cost <= d_1^2, else fall through to waypoint z_wp!
+                # keep direct plan iff predicted terminal cost <= d_1^2, else fall through to waypoint z_wp
                 veto_rows_by_h: dict[int, list[int]] = {}
                 for row, prop in enumerate(proposals):
                     if prop.direct_veto_goal is not None and prop.direct_veto_thresh is not None:
@@ -710,7 +710,7 @@ def make_hierarchical_policy(
                             plans_by_row[r] = (acts[g_i], h_eff)
                             self.telemetry["direct_veto_count"] += 1
 
-                # Group remaining replans by horizon_eff so CEMSolver batches cleanly at full GPU throughput!
+                # Group remaining replans by horizon_eff so CEMSolver batches cleanly at full GPU throughput
                 by_h: dict[int, list[int]] = {}
                 for row, prop in enumerate(proposals):
                     if row in plans_by_row:
@@ -720,7 +720,7 @@ def make_hierarchical_policy(
                 for h_eff, rows in by_h.items():
                     env_ids = [replan_idx[r] for r in rows]
                     sliced = self._slice_info(info_dict, env_ids)
-                    # [G, 1, D] -> CEMSolver expands to [G, S, 1, D], safe for ANY batch_size >= 1!
+                    # [G, 1, D] -> CEMSolver expands to [G, S, 1, D], safe for ANY batch_size >= 1
                     tgt_embs = torch.cat([proposals[r].target_emb.to(self._device) for r in rows], dim=0).unsqueeze(1)
                     sliced["goal_emb"] = tgt_embs
                     self.solver._config = dataclasses.replace(orig_cfg, horizon=h_eff)
@@ -739,7 +739,7 @@ def make_hierarchical_policy(
                             refined.horizon_eff = max(int(refined.horizon_eff), h_hist)
                             refine_queue.append((r, env_i, refined))
 
-                # Second-pass precision zoom ONLY for choke-point envs where CEM struggled!
+                # Second-pass precision zoom ONLY for choke-point envs where CEM struggled
                 if refine_queue:
                     ref_by_h: dict[int, list[tuple[int, int, Any]]] = {}
                     for item in refine_queue:

@@ -174,7 +174,7 @@ class LatentShortHopGraph:
     def reverse_dijkstra_to_goal(self, goal_node: int, *, topological: bool = True) -> tuple[np.ndarray, np.ndarray]:
         """Compute shortest-path distance AND next-node successor from EVERY graph node TO `goal_node`!"""
         g = self.graph_topo if topological else self.graph_dist
-        # Reversing edges gives distance FROM every node u TO goal_node in ONE Dijkstra call!
+        # Reversing edges gives distance FROM every node u TO goal_node in ONE Dijkstra call
         dist_to_goal, predecessors = dijkstra(
             csgraph=g.T, directed=True, indices=int(goal_node), return_predecessors=True
         )

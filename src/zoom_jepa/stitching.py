@@ -1,13 +1,7 @@
-"""Zoom-JEPA v3: Fast GPU Full-Dataset Offline Graph + Cross-Episode Stitched Midpoint Training.
+"""Sample cross-episode training pairs from an offline transition graph.
 
-Key architectural principle:
-  - Uses 100% of offline training trajectories to build an offline-only local k-NN transition graph
-    and synthesize cross-episode stitched shortest-path midpoint triplets `(z_a, z_mid, z_b, L)`
-    spanning `L in [6, 70]` blocks across multiple stitched episodes.
-  - Trains `QuasimetricStepDistance` and `ConditionalMidpointFlow` on a 50/50 mix of within-episode
-    short spans and offline-stitched cross-episode geodesics.
-  - DISCARDS the graph completely before test time -> 100% graph-free `O(1)` test-time inference!
-"""
+The v3 planner discards the graph after training and samples waypoints
+from the learned flow at inference time."""
 
 from __future__ import annotations
 
@@ -114,7 +108,7 @@ class FastOfflineGraph:
             (np.concatenate([w_consec, wt_nn]), (rows_all, cols_all)),
             shape=(self.n_nodes, self.n_nodes),
         )
-        # Pre-transpose once in CSR format for fast O(E) reverse Dijkstra!
+        # Pre-transpose once in CSR format for fast O(E) reverse Dijkstra
         self.graph_topo_T = self.graph_topo.T.tocsr()
         self.num_consec_edges = int(len(consec_src))
         self.num_nn_edges = int(len(nn_src))
@@ -226,7 +220,7 @@ def synthesize_stitched_midpoint_triplets(
     """Synthesize cross-episode stitched shortest-path midpoint triplets `(src, mid, dst, hops)` OFFLINE ONLY.
 
     Stratifies across 4 hop-distance bands so long multi-corridor stitched paths get full coverage!
-    The offline graph is discarded after calling this function so test-time planning stays 100% graph-free.
+    The offline graph is discarded after calling this function so test-time planning stays graph-free.
     """
     t0 = time.perf_counter()
     rng = np.random.default_rng(seed)
@@ -260,7 +254,7 @@ def synthesize_stitched_midpoint_triplets(
             for u in pick.tolist():
                 d_u = float(dist[u])
                 target_half = 0.5 * d_u
-                # Walk successor chain from u -> anc_idx and find exact topological midpoint node!
+                # Walk successor chain from u -> anc_idx and find exact topological midpoint node
                 cur = int(u)
                 best_m = cur
                 best_err = abs(d_u - target_half)
@@ -350,7 +344,7 @@ def train_quasimetric_stitched(
     """Train exact-triangle-inequality `QuasimetricStepDistance` with optional offline-stitched geodesic supervision."""
     dev = torch.device(device)
     torch.manual_seed(seed)
-    # Keep large latent bank in fp16 on GPU if N > 100k to save VRAM, cast minibatches to fp32!
+    # Keep large latent bank in fp16 on GPU if N > 100k to save VRAM, cast minibatches to fp32
     store_dtype = torch.float16 if (dev.type == "cuda" and z_train.shape[0] > 100_000) else torch.float32
     z_dev = z_train.to(device=dev, dtype=store_dtype)
     N, D = z_dev.shape
@@ -430,7 +424,7 @@ def train_quasimetric_stitched(
                 + 0.40 * F.smooth_l1_loss(d_mg, 0.5 * h_tgt, beta=1.5)
             )
 
-        # 4. Un-attenuated cross-episode + reverse-pair push-apart (ANTI-010 cure!)
+        # 4. Un-attenuated cross-episode + reverse-pair push-apart
         q_b = batch_size // 3
         r_a = torch.randint(0, N, (q_b,), device=dev, generator=g)
         r_b = torch.randint(0, N, (q_b,), device=dev, generator=g)

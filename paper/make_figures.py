@@ -446,7 +446,7 @@ def load_all_metrics() -> dict[str, Any]:
                   vf["summary_tables"]["cube_replan_parity_table"]["ShortHops_Adapt_k8_NoVeto"]["RH1"]["mean"])
     _assert_close("optA.antmaze_k8_h4_noveto", antmaze["sh_k8_h4_noveto"]["mean"],
                   vf["benchmarks"]["antmaze"]["arms"]["ShortHops_Adapt_k8_h4m2_1PassNoVeto"]["mean_success_pct"])
-    print("[audit] ALL 48 key metrics verified against paper/verified_facts.json v2.5-exact-wilcoxon (max diff <= 0.02 pp)!")
+    print("[audit] Checked figure data against paper/verified_facts.json v2.5-exact-wilcoxon (max diff <= 0.02 pp).")
 
     return {
         "pusht": pusht,
@@ -645,9 +645,9 @@ def build_fig1(M: dict[str, Any]) -> None:
     )
 
     # -------------------------------------------------------------------------
-    # PANEL (c): Zero-retraining QM-Cost distractor filter
+    # PANEL (c): QM-Cost on FourRoom distractor filter
     # -------------------------------------------------------------------------
-    ax_c.text(5.0, 9.72, "(c) Zero-retraining QM-Cost", fontsize=11.5, color=C["black"], ha="center", va="top")
+    ax_c.text(5.0, 9.72, "(c) QM-Cost on FourRoom", fontsize=11.5, color=C["black"], ha="center", va="top")
 
     def draw_mini_fourroom(ax: plt.Axes, x0: float, y0: float, size: float, qm_mode: bool) -> None:
         ax.add_patch(Rectangle((x0, y0), size, size, facecolor=C["white"], edgecolor=C["black"], lw=1.0, zorder=3))
@@ -685,7 +685,7 @@ def build_fig1(M: dict[str, Any]) -> None:
               fontsize=9.8, color=C["black"], va="center", zorder=3)
     draw_mini_fourroom(ax_c, 0.45, 5.72, 2.38, qm_mode=False)
     ax_c.text(3.25, 7.64, "• 1 distractor teleports", fontsize=9.3, color=C["black"], va="center", zorder=3)
-    ax_c.text(3.25, 6.94, "• L2 pulls MPC off course", fontsize=9.3, color=C["black"], va="center", zorder=3)
+    ax_c.text(3.25, 6.94, "• Includes distractor motion", fontsize=9.3, color=C["black"], va="center", zorder=3)
     # DyT dark stat box
     ax_c.add_patch(Rectangle((3.25, 5.74), 6.25, 0.80, facecolor=C["red"], edgecolor=C["black"], lw=0.85, zorder=3))
     ax_c.text(6.375, 6.14, f"FourRoom Flat: {flat_l2:.1f}%", fontsize=9.8, color=C["white"], ha="center", va="center", zorder=4)
@@ -695,22 +695,22 @@ def build_fig1(M: dict[str, Any]) -> None:
         "", xy=(5.0, 4.56), xytext=(5.0, 5.40),
         arrowprops=dict(arrowstyle="-|>", color=C["black"], lw=1.4, mutation_scale=12), zorder=5,
     )
-    ax_c.text(5.32, 4.98, "Swap loss only (0 retrain)", fontsize=9.2, color=C["black"], ha="left", va="center", zorder=5)
+    ax_c.text(5.32, 4.98, "Use learned distance", fontsize=9.2, color=C["black"], ha="left", va="center", zorder=5)
 
     # Bottom box: Differentiable QM-Cost (sharp pure-black border, soft mint tint)
     ax_c.add_patch(Rectangle((0.15, 0.96), 9.70, 3.58, facecolor=C["zoom_bg"], edgecolor=C["black"], lw=0.95, zorder=1))
     ax_c.text(0.42, 4.18, r"QM-Cost: $d_\theta(z_{\mathrm{pred}}(a),\, z_{\mathrm{sub}})^2$",
               fontsize=9.8, color=C["black"], va="center", zorder=3)
     draw_mini_fourroom(ax_c, 0.45, 1.26, 2.38, qm_mode=True)
-    ax_c.text(3.25, 3.18, r"• $d_\theta$ tracks controllable steps", fontsize=9.3, color=C["black"], va="center", zorder=3)
-    ax_c.text(3.25, 2.48, "• Teleports yield ≈ 0 gradient", fontsize=9.3, color=C["black"], va="center", zorder=3)
+    ax_c.text(3.25, 3.18, r"• $d_\theta$ estimates travel time", fontsize=9.3, color=C["black"], va="center", zorder=3)
+    ax_c.text(3.25, 2.48, "• Reuses the distance model", fontsize=9.3, color=C["black"], va="center", zorder=3)
     ax_c.add_patch(Rectangle((3.25, 1.28), 6.25, 0.80, facecolor=C["zoom"], edgecolor=C["black"], lw=0.85, zorder=3))
     ax_c.text(6.375, 1.68, f"Flat: {flat_qm:.1f}% (+{delta_flat:.1f}) | Zoom: {zoom_qm:.0f}%",
               fontsize=9.4, color=C["white"], ha="center", va="center", zorder=4)
 
     ax_c.text(
         5.0, 0.35,
-        "Regime law: QM-Cost with distractors; L2 for precision",
+        "QM-Cost helped on FourRoom but hurt on Cube",
         fontsize=9.0, color=C["black"], ha="center", va="center", zorder=4,
     )
 
@@ -755,7 +755,7 @@ def build_fig2(M: dict[str, Any]) -> None:
                 ("zoom", M["antmaze"]["zoom_v2"]["mean"], M["antmaze"]["zoom_v2"]["se"]),
             ],
             "pub_hjepa": M["antmaze"]["published_hjepa3"]["mean"],
-            "badge": "0-graph (tie)",
+            "badge": "Graph: k=1",
         },
         {
             "name": "OGBench-\nCube",
@@ -886,10 +886,10 @@ def build_fig2(M: dict[str, Any]) -> None:
 
 
 # =============================================================================
-# FIGURE 3: Causal Mechanisms (Vertically Aligned 2-Panel, Pure Black, No Footnote)
+# FIGURE 3: Planner ablations (Vertically Aligned 2-Panel, Pure Black, No Footnote)
 # =============================================================================
 def build_fig3(M: dict[str, Any]) -> None:
-    """2-panel causal ablation: (a) Cube RH=2 vs RH=1 parity, (b) 5-benchmark Flow vs MSE."""
+    """2-panel ablation: (a) Cube RH=2 vs RH=1 parity, (b) 5-benchmark Flow vs MSE."""
     fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(11.0, 4.35), gridspec_kw={"width_ratios": [1.0, 1.12]})
     fig.subplots_adjust(top=0.90, bottom=0.18, left=0.068, right=0.992, wspace=0.34)
 
@@ -1067,7 +1067,7 @@ def build_fig3(M: dict[str, Any]) -> None:
 
 
 # =============================================================================
-# FIGURE 4: Differentiable QM-Cost Regime Law (WorldBench Heatmap + Diverging Bars)
+# FIGURE 4: QM-Cost by task (WorldBench Heatmap + Diverging Bars)
 # =============================================================================
 def build_fig4(M: dict[str, Any]) -> None:
     """2-panel QM-Cost discovery: (a) WorldBench red-yellow-green 2x2 heatmap, (b) diverging regime boundary."""
@@ -1087,7 +1087,7 @@ def build_fig4(M: dict[str, Any]) -> None:
     ax_a.set_yticks([])
     for sp in ax_a.spines.values():
         sp.set_visible(False)
-    ax_a.set_title("(a) FourRoom 2×2 factorial (0 retraining)", fontsize=11.5, color=C["black"], pad=10)
+    ax_a.set_title("(a) FourRoom 2×2 factorial (fixed weights)", fontsize=11.5, color=C["black"], pad=10)
 
     fr = M["fourroom"]
     ax_a.text(3.92, 9.45, "Standard L2", fontsize=10.5, color=C["black"], ha="center", va="center")
@@ -1159,9 +1159,9 @@ def build_fig4(M: dict[str, Any]) -> None:
     ax_b.xaxis.grid(True, color=C["grid"], ls="--", lw=0.75, alpha=0.65, zorder=1)
     ax_b.set_axisbelow(True)
 
-    ax_b.text(-22.0, 4.66, "Fine precision\n" + r"($d_\theta$ blurs pose)",
+    ax_b.text(-22.0, 4.66, "Lower success\nwith QM-Cost",
               fontsize=9.3, color=C["black"], ha="center", va="center", zorder=6)
-    ax_b.text(52.0, 4.66, "Distractor regime\n" + r"($d_\theta$ strips noise)",
+    ax_b.text(52.0, 4.66, "Higher success\nwith QM-Cost",
               fontsize=9.3, color=C["black"], ha="center", va="center", zorder=6)
 
     for idx, (lbl, delta, stat_s) in enumerate(bars_b):
@@ -1203,7 +1203,7 @@ def build_fig5(M: dict[str, Any]) -> None:
     fig.subplots_adjust(top=0.90, bottom=0.22, left=0.065, right=0.992, wspace=0.23)
 
     # -------------------------------------------------------------------------
-    # PANEL (a): Geodesic Scale Compression, Cure & Fresh Held-Out (TwoRoom h=75)
+    # PANEL (a): Geodesic Scale Compression and calibration (TwoRoom h=75)
     # -------------------------------------------------------------------------
     tr = M["tworoom"]
     ax_a.set_title("(a) Scale compression (TwoRoom Dev, 2k) & Held-Out", fontsize=10.7, color=C["black"], pad=10)
@@ -1253,7 +1253,7 @@ def build_fig5(M: dict[str, Any]) -> None:
 
     ax_a.text(0.0, 34, "Splits\nnormally", fontsize=8.8, color=C["white"], ha="center", va="center", zorder=6)
     ax_a.text(1.0, 16, "Under-\nsplit", fontsize=8.8, color=C["white"], ha="center", va="center", zorder=6)
-    ax_a.text(2.0, 46, "0\nretrain", fontsize=8.8, color=C["white"], ha="center", va="center", zorder=6)
+    ax_a.text(2.0, 46, "Same\nweights", fontsize=8.8, color=C["white"], ha="center", va="center", zorder=6)
     ax_a.text(3.15, 46, "New\nsplit", fontsize=9.0, color=C["white"], ha="center", va="center", zorder=6)
 
     # Inverted scaling arrow (0 -> 1)
@@ -1268,15 +1268,15 @@ def build_fig5(M: dict[str, Any]) -> None:
         bbox=dict(boxstyle="square,pad=0.18", facecolor=C["red_bg"], edgecolor=C["black"], lw=0.8), zorder=8,
     )
 
-    # Calibration cure arrow (1 -> 2)
-    cure_d = vals_a[2] - vals_a[1]
+    # Calibration change (1 -> 2)
+    calibration_gain = vals_a[2] - vals_a[1]
     ax_a.annotate(
         "", xy=(1.74, vals_a[2] + 3.0), xytext=(1.20, vals_a[1] + 10.0),
         arrowprops=dict(arrowstyle="-|>", color=C["black"], lw=1.5, connectionstyle="arc3,rad=-0.22", mutation_scale=11),
         zorder=7,
     )
     ax_a.text(
-        1.48, 98.5, f"+{cure_d:.0f} pp (0 retrain)", fontsize=9.1, color=C["black"], ha="center", va="center",
+        1.48, 98.5, f"+{calibration_gain:.0f} pp (same weights)", fontsize=9.1, color=C["black"], ha="center", va="center",
         bbox=dict(boxstyle="square,pad=0.20", facecolor=C["zoom_bg"], edgecolor=C["black"], lw=0.8), zorder=8,
     )
 
@@ -1339,7 +1339,7 @@ def build_fig5(M: dict[str, Any]) -> None:
             "proxy": (cb["sh_proxy"]["mean"], cb["sh_proxy"]["se"], True),
             "noveto": (cb["sh_k8_noveto"]["mean"], cb["sh_k8_noveto"]["se"]),
             "true": (cb["sh_k8_trueveto"]["mean"], cb["sh_k8_trueveto"]["se"]),
-            "badge": f"−{abs(cb['sh_k8_trueveto']['mean'] - cb['sh_k8_noveto']['mean']):.1f} pp (91% veto)",
+            "badge": f"−{abs(cb['sh_k8_trueveto']['mean'] - cb['sh_k8_noveto']['mean']):.1f} pp (90.7% veto)",
             "bg": C["red_bg"],
         },
     ]
@@ -1377,9 +1377,9 @@ def build_fig5(M: dict[str, Any]) -> None:
         )
 
     leg_b = [
-        mpatches.Patch(facecolor=C["red_light"], edgecolor=C["black"], hatch="///", lw=0.75, label="Proxy L2 veto (bug)"),
+        mpatches.Patch(facecolor=C["red_light"], edgecolor=C["black"], hatch="///", lw=0.75, label="L2 proxy"),
         mpatches.Patch(facecolor=C["shorthops_light"], edgecolor=C["black"], lw=0.75, label="NoVeto"),
-        mpatches.Patch(facecolor=C["shorthops"], edgecolor=C["black"], lw=0.75, label="True exact veto"),
+        mpatches.Patch(facecolor=C["shorthops"], edgecolor=C["black"], lw=0.75, label="Post-solver veto"),
     ]
     ax_b.legend(handles=leg_b, loc="upper center", bbox_to_anchor=(0.50, -0.18),
                 ncol=3, frameon=False, fontsize=9.8, handlelength=1.4, columnspacing=1.1, handletextpad=0.45)
@@ -1409,21 +1409,12 @@ def _extract_gif_frame0(gif_path: Path) -> np.ndarray:
 def _load_rollout_start_and_end(
     results_gif_rel: str, results_final_rel: str, fallback_asset_gif: str
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Load frame 0 and final frame from results/gifs_v2/ if present, else fall back to assets/gifs/."""
+    """Use the first GIF frame and the lossless endpoint saved by the renderer."""
     gif_p = RESULTS_DIR / results_gif_rel
     fin_p = RESULTS_DIR / results_final_rel
-    if gif_p.exists() and fin_p.exists():
-        return _extract_gif_frame0(gif_p), np.array(Image.open(fin_p).convert("RGB"))
-    asset_p = ROOT / "assets" / "gifs" / fallback_asset_gif
-    if not asset_p.exists():
-        raise FileNotFoundError(f"Missing rollout media: neither {gif_p} nor {asset_p} exists.")
-    im = Image.open(asset_p)
-    im.seek(0)
-    f0 = np.array(im.convert("RGB"))
-    n_frames = getattr(im, "n_frames", 1)
-    im.seek(max(0, n_frames - 1))
-    fe = np.array(im.convert("RGB"))
-    return f0, fe
+    if not gif_p.exists():
+        gif_p = ROOT / "assets" / "gifs" / fallback_asset_gif
+    return _extract_gif_frame0(gif_p), np.array(Image.open(fin_p).convert("RGB"))
 
 
 def _overlay_inset(base_rgb: np.ndarray, inset_rgb: np.ndarray, frac: float = 0.35, border_rgb=(255, 255, 255)) -> np.ndarray:

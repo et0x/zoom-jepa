@@ -1,9 +1,7 @@
-"""Visual AntMaze Long-Horizon Evaluation (`Zoom-JEPA v3` vs. `H-JEPA-3` & `ShortHops-Adapt`).
+"""Visual AntMaze evaluation for frozen LeWM and hierarchical H-JEPA models.
 
-Runs 100% inside the official `kevinghst/H-JEPA` stack (`swm/OGBAntMaze-v0`, `mujoco==3.14.0`,
-`GradientSolver`, `expert_grid_d3_n50.pt`, `eval_budget=350`, `seed=42`) with strict 100.0%
-same-data parity (`visual_antmaze_medium_explore_stitch_train.h5`, all 25,000 episodes!).
-"""
+The encoder cache covers all 25,000 training episodes. The graph planner
+can use a smaller subset, controlled by graph_max_nodes in the job config."""
 
 from __future__ import annotations
 
@@ -99,7 +97,7 @@ def _encode_h5_split(
 
         for s_ep in range(0, n_eps, slab_eps):
             e_ep = min(n_eps, s_ep + slab_eps)
-            # Check uniform episode length for blazing-fast single contiguous HDF5 read!
+            # Check uniform episode length for blazing-fast single contiguous HDF5 read
             lens_slab = ep_lens[s_ep:e_ep]
             row_start = int(ep_offs[s_ep])
             row_end = int(ep_offs[e_ep - 1] + ep_lens[e_ep - 1])
@@ -348,7 +346,7 @@ def encode_and_cache_antmaze_lewm_multi_seed(
     gpu_batch: int = 2048,
     device: str = "cuda",
 ) -> dict[str, Any]:
-    """Copy the 22 GB HDF5 to local NVMe ONCE and stream-encode 100% of train+val through multiple `ant_lewm` seeds."""
+    """Copy the HDF5 file to local storage and encode train and validation episodes."""
     t0 = time.perf_counter()
     ds_root = Path(datasets_root)
     ck_root = Path(ckpts_root)
@@ -820,7 +818,7 @@ class AntMazeSubgoalSolver:
                     self.telemetry["veto_count"] += 1
                 if (
                     dep > 0
-                    and getattr(pl, "veto_mode", "") == "exact_cost"
+                    and getattr(pl, "veto_mode", "") in ("exact_cost", "legacy_no_veto")
                     and getattr(getattr(pl, "graph", None), "veto_allowed", False)
                     and getattr(pl, "_z_goal", None) is not None
                 ):
@@ -845,7 +843,7 @@ class AntMazeSubgoalSolver:
 
         if exact_veto_rows:
             # Exact Oved & Wolf (arXiv:2612.11606) post-solver predicted-terminal-cost veto:
-            # 1) Solve directly toward z_goal on full batch B; accept env i iff predicted cost <= W * d_1^2!
+            # 1) Solve directly toward z_goal on full batch B; accept env i iff predicted cost <= W * d_1^2
             self.telemetry["veto_opportunities"] += len(exact_veto_rows)
             direct_targets = [
                 (self.planners[i]._z_goal.to(self.device).reshape(1, -1) if i in exact_veto_rows else targets[i])
@@ -873,7 +871,9 @@ class AntMazeSubgoalSolver:
                     c_val = float(direct_costs[i].item()) if torch.is_tensor(direct_costs[i]) else float(direct_costs[i])
                     self.telemetry["direct_costs"].append(c_val)
                     self.telemetry["direct_cost_thresh"] = thresh
-                    if c_val <= thresh:
+                    # The archived runs spent a solve on the direct goal but
+                    # never selected it. Keep the extra call for the RNG sequence.
+                    if self.planners[i].veto_mode == "exact_cost" and c_val <= thresh:
                         accepted.add(i)
                         self.telemetry["veto_count"] += 1
             if len(accepted) == len(exact_veto_rows):
@@ -1002,7 +1002,7 @@ def execute_antmaze_arm(
     out_root: str | Path,
     on_checkpoint: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
-    """Execute a Visual AntMaze evaluation arm with 100% same-data parity."""
+    """Evaluate one Visual AntMaze planner configuration."""
     import stable_worldmodel as swm
     from omegaconf import OmegaConf
     from torchvision.transforms import v2 as transforms
@@ -1090,7 +1090,7 @@ def execute_antmaze_arm(
         )
 
     elif arm == "H_JEPA_L3_official_verbatim":
-        # 100.0% untouched official `h_jepa/planning_eval.py` path (`batch_size=1`, `chunk_size=1`, exact `ant_l3.yaml`!)
+        # Upstream `h_jepa/planning_eval.py` path (`batch_size=1`, `chunk_size=1`, exact `ant_l3.yaml`!)
         import planning_eval  # type: ignore
 
         ck_path = ck_root / f"ant/ant_hjepa_l3/seed{seed}/ant_hjepa_l3_object.ckpt"
@@ -1115,7 +1115,7 @@ def execute_antmaze_arm(
 
     # ------------------------------------------------------------------
     # ARMS 3–6: `ShortHops_PAT006`, `ZoomJEPA_v3` (Stitched), `ZoomJEPA_v2` (NoStitch),
-    #           either on frozen flat `ant_lewm` (L1) OR abstract `ant_hjepa_l3` (L3)!
+    #           either on frozen flat `ant_lewm` (L1) OR abstract `ant_hjepa_l3` (L3)
     # ------------------------------------------------------------------
     else:
         space = str(arm_spec.get("space", "ant_lewm"))  # "ant_lewm" | "ant_hjepa_l3"
@@ -1131,7 +1131,7 @@ def execute_antmaze_arm(
         process = _load_hjepa_normalizer(ck_dir)
 
         cache = torch.load(ds_root / cache_file, map_location="cpu", weights_only=False)
-        z_train = cache["z_train"]  # [2,025,000, D] fp16 (100% of ALL 25,000 training episodes!)
+        z_train = cache["z_train"]
         ep_train = np.asarray(cache["ep_train"], dtype=np.int64)
         st_train = np.asarray(cache["step_train"], dtype=np.int64)
         z_val = cache["z_val"]
@@ -1149,8 +1149,8 @@ def execute_antmaze_arm(
             "diag": diag,
         }
 
-        # Shared offline k-NN graph over 100% of training episodes (or stratified stride if huge)
-        # Note: On 2,025,000 nodes, exact GPU FP16 k-NN takes ~80s ONCE; cache offline stitched triplets to /vol!
+        # The graph has its own node budget. The learned heads use the full latent cache.
+        # Note: On 2,025,000 nodes, exact GPU FP16 k-NN takes ~80s ONCE; cache offline stitched triplets to /vol
         graph_max_nodes = int(arm_spec.get("graph_max_nodes", 500_000))
         if len(z_train) > graph_max_nodes:
             # Uniformly sample episodes (keeping FULL episodes intact so consecutive edges never break!)
@@ -1296,7 +1296,7 @@ def execute_antmaze_arm(
                     flow_logs = dict(ck.get("flow_logs", {}))
                     extra_logs["train"] = {"qm": qm_logs, "flow": flow_logs, "mid_mode": "flow", "train_wall_s": 0.0, "loaded_from_cache": True}
             else:
-                print(f"[{run_id}] Training QuasimetricStepDistance ({qm_steps} steps) on ALL {len(z_train)} blocks (100% of 25k eps)...", flush=True)
+                print(f"[{run_id}] Training QuasimetricStepDistance ({qm_steps} steps) on {len(z_train)} blocks...", flush=True)
                 qm, qm_logs = train_quasimetric_stitched(
                     z_train, ep_train, st_train, stitched=stitched_triplets, z_val_eps=val_eps_list,
                     steps=qm_steps, batch_size=1024, d_cap=75.0, seed=seed, device=device,
